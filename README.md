@@ -118,6 +118,18 @@ SMOKE_USER=me@example.com SMOKE_PASS='客户端专用密码' SMOKE_FROM=me@examp
 cargo run -p mailcore --example smoke -- ./某个文件.pdf
 ```
 
+## 🚢 发布新版本
+
+1. 把 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号改成新版本
+2. 提交后打标签并推送：
+
+```bash
+git tag v1.5.0
+git push origin v1.5.0
+```
+
+GitHub Actions 会在 Windows 上自动构建，并把安装版和绿色版发布到 [Releases](../../releases)。
+
 ## 🗺️ 计划
 
 - [ ] 安卓版：复用 `src/` 界面和 `mailcore`，通过系统「分享到 → 妙传」发送

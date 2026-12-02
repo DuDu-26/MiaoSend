@@ -1,0 +1,53 @@
+name: Release
+
+# 推送 v* 标签（例如 v1.5.0）时，在 Windows 上构建妙传并发布 Release：
+#   MiaoSend_<版本>_x64-setup.exe     安装版
+#   MiaoSend_<版本>_x64-portable.zip  绿色版
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: npm ci
+
+      - name: Build
+        run: npx tauri build
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          New-Item -ItemType Directory -Force out, portable/MiaoSend | Out-Null
+          $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Copy-Item $setup.FullName "out/MiaoSend_${ver}_x64-setup.exe"
+          Copy-Item target/release/MiaoSend.exe portable/MiaoSend/
+          if (Test-Path target/release/WebView2Loader.dll) { Copy-Item target/release/WebView2Loader.dll portable/MiaoSend/ }
+          Compress-Archive -Path portable/MiaoSend -DestinationPath "out/MiaoSend_${ver}_x64-portable.zip"
+          Get-ChildItem out
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: 妙传 ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            - **MiaoSend_<版本号>_x64-setup.exe**：安装版（推荐），不需要管理员权限
+            - **MiaoSend_<版本号>_x64-portable.zip**：绿色版，解压即用
+          files: out/*
