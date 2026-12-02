@@ -126,6 +126,15 @@ input, textarea { user-select: text; }
       radial-gradient(50% 60% at 100% 100%, color-mix(in srgb, #8a63d2 9%, transparent), transparent 70%),
       radial-gradient(30% 40% at 40% 110%, color-mix(in srgb, #f29a3a 8%, transparent), transparent 70%);
   }
+  .composer {
+    background: var(--panel);
+    border: 1.5px solid var(--line-strong);
+    box-shadow: var(--shadow);
+    min-height: 196px;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .composer.is-over { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
   .drop.is-over { border-style: solid; border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 5px var(--accent-soft); }
 }
 

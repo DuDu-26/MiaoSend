@@ -8,7 +8,11 @@ import { FileBadge, Switch } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
+import Composer from './components/Composer.jsx';
 import { applyMode, applyTheme, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
+
+const PREVIEW = new URLSearchParams(location.search);
+const uiVariant = PREVIEW.get('ui') === 'b' ? 'b' : 'a';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
@@ -17,10 +21,11 @@ export default function App() {
   const [files, setFiles] = useState([]);
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [text, setText] = useState(PREVIEW.get('text') || '');
   const [composeOpen, setComposeOpen] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | sending | done
   const [sendingNames, setSendingNames] = useState([]);
-  const [dragging, setDragging] = useState(false);
+  const [dragging, setDragging] = useState(PREVIEW.get('drag') === '1');
   const [history, setHistory] = useState([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState('server');
@@ -202,48 +207,19 @@ export default function App() {
       </header>
 
       <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-1">
-        {/* 拖放区 */}
-        <motion.button
-          type="button"
-          onClick={pick}
-          disabled={sending}
-          animate={{ scale: dragging ? 1.012 : 1 }}
-          transition={spring}
-          className={`drop ${dragging ? 'is-over' : ''} relative flex min-h-[200px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[22px] px-6 text-center transition-[background,border-color,box-shadow] duration-200 ${sending ? 'cursor-default' : 'cursor-pointer'}`}
-        >
-          {/* 柔和的品牌色光晕：主题色 + 图标里的紫与橙 */}
-          <div aria-hidden className="drop-glow pointer-events-none absolute inset-0" />
-          <AnimatePresence mode="wait" initial={false}>
-            {phase === 'sending' ? (
-              <motion.div key="sending" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="relative flex w-full flex-col items-center">
-                <motion.div animate={{ x: [0, 6, 0], y: [0, -6, 0], rotate: [0, -4, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }} className="mb-4 text-accent">
-                  <Send size={40} strokeWidth={1.7} />
-                </motion.div>
-                <div className="text-[16px] font-semibold">正在发送</div>
-                <div className="muted mt-1.5 max-w-full truncate text-[13px]">{sendingNames.join('、')}</div>
-                <div className="mt-5 h-1 w-44 overflow-hidden rounded-full bg-accent-soft">
-                  <div className="indeterminate h-full w-1/3 rounded-full bg-accent" />
-                </div>
-              </motion.div>
-            ) : phase === 'done' ? (
-              <motion.div key="done" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={spring} className="relative flex flex-col items-center">
-                <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ ...spring, delay: 0.05 }} className="mb-4 flex size-14 items-center justify-center rounded-full bg-accent text-white shadow-lg" style={{ boxShadow: '0 10px 24px -8px var(--accent)' }}>
-                  <Check size={28} strokeWidth={3} />
-                </motion.div>
-                <div className="text-[16px] font-semibold">已送达</div>
-              </motion.div>
-            ) : (
-              <motion.div key="idle" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} className="relative flex flex-col items-center">
-                <motion.div animate={{ y: dragging ? -5 : 0, scale: dragging ? 1.06 : 1 }} transition={spring}
-                  className={`mb-4 flex size-[60px] items-center justify-center rounded-[18px] transition-colors ${dragging ? 'bg-accent text-white' : 'bg-accent-soft text-accent'}`}>
-                  <CloudUpload size={30} strokeWidth={1.7} />
-                </motion.div>
-                <div className="text-[17px] font-semibold">{dragging ? '松开即可' + (cfg.autoSend && ready ? '发送' : '添加') : '拖入文件'}</div>
-                <div className="muted mt-1.5 text-[13px]">或点击选择</div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.button>
+        {/* 文字 + 文件 一体输入框 */}
+        <Composer
+          variant={uiVariant}
+          text={text}
+          onText={setText}
+          files={files}
+          onRemove={(f) => setFiles((p) => p.filter((x) => x.path !== f.path))}
+          onPick={pick}
+          dragging={dragging}
+          dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
+          phase={phase}
+          sendingNames={sendingNames}
+        />
 
         {/* 收件人 */}
         <section>
@@ -275,52 +251,8 @@ export default function App() {
           </div>
         </section>
 
-        {/* 文件列表 */}
-        <AnimatePresence initial={false}>
-          {files.length > 0 && (
-            <motion.section key="files" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-              <div className="mb-2.5 flex items-center justify-between">
-                <h2 className="section-title flex items-center gap-2">
-                  待发送
-                  <span className="rounded-full bg-accent-soft px-2 py-px text-[12px] font-semibold text-accent">{files.length}</span>
-                </h2>
-                <button className="btn btn-ghost h-7 px-2 text-[13px]" onClick={() => setFiles([])} disabled={sending}><Trash2 size={14} /> 清空</button>
-              </div>
-              <div className="panel overflow-hidden rounded-[16px]">
-                <AnimatePresence initial={false}>
-                  {files.map((f) => (
-                    <motion.div key={f.path} layout initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }} className="hairline group flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
-                      <FileBadge name={f.name} />
-                      <div className="min-w-0 flex-1 truncate text-[14px]" title={f.path}>{f.name}</div>
-                      <div className="muted shrink-0 text-[13px] tabular-nums">{formatSize(f.size)}</div>
-                      <button className="btn btn-ghost icon-btn h-8 w-8 opacity-0 group-hover:opacity-100" title="移除" disabled={sending} onClick={() => setFiles((p) => p.filter((x) => x.path !== f.path))}>
-                        <X size={16} />
-                      </button>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              </div>
-
-              <button className="muted mt-3 flex items-center gap-1 text-[13px] hover:text-[var(--text)]" onClick={() => setComposeOpen((v) => !v)}>
-                <motion.span animate={{ rotate: composeOpen ? 0 : -90 }} transition={{ duration: 0.2 }}><ChevronDown size={15} /></motion.span>
-                主题和正文
-              </button>
-              <AnimatePresence initial={false}>
-                {composeOpen && (
-                  <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
-                    <div className="space-y-2 pt-2.5">
-                      <input className="field" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="主题" />
-                      <textarea className="field min-h-[88px] resize-y" value={body} onChange={(e) => setBody(e.target.value)} placeholder="正文" />
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </motion.section>
-          )}
-        </AnimatePresence>
-
         {/* 最近发送 */}
-        {files.length === 0 && history.length > 0 && (
+        {files.length === 0 && !text && history.length > 0 && (
           <section>
             <div className="mb-2.5 flex items-center justify-between">
               <h2 className="section-title">最近发送</h2>
@@ -364,11 +296,11 @@ export default function App() {
         </label>
         <button
           className="btn btn-primary h-10 min-w-[120px] rounded-[12px]"
-          disabled={sending || !files.length}
+          disabled={sending || (!files.length && !text.trim())}
           onClick={async () => { const list = files; if (await doSend(list, subject, body, false)) setFiles([]); }}
         >
           {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
-          {sending ? '发送中' : files.length ? `发送 ${files.length} 个` : '发送'}
+          {sending ? '发送中' : '发送'}
         </button>
       </footer>
 
