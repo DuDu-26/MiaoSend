@@ -2,6 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 
 export function installTauriApi() {
@@ -22,6 +23,7 @@ export function installTauriApi() {
     quit: () => invoke('quit'),
     clearHistory: () => invoke('clear_history'),
     hideToTray: () => invoke('hide_to_tray'),
+    setWindowTheme: (t) => getCurrentWindow().setTheme(t).catch(() => {}),
     getAutostart: () => invoke('get_autostart'),
     setAutostart: (enabled) => invoke('set_autostart', { enabled }),
     onCloseAsk: (cb) => {

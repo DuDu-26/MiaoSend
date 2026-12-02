@@ -25,7 +25,7 @@
   --shadow: 0 1px 2px rgb(15 23 42 / .04), 0 4px 16px -4px rgb(15 23 42 / .06);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-mode="light"]) {
     --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
     --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
     --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
@@ -39,6 +39,21 @@
     --shadow: 0 1px 2px rgb(0 0 0 / .3);
   }
 }
+:root[data-mode="dark"] {
+  color-scheme: dark;
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  --accent-hover: color-mix(in srgb, var(--accent) 85%, white);
+  --bg: #0d0e13;
+  --panel: #16171e;
+  --panel-2: #1e1f28;
+  --line: rgb(255 255 255 / 0.06);
+  --line-strong: rgb(255 255 255 / 0.12);
+  --text: #eceef3;
+  --muted: #8d92a2;
+  --shadow: 0 1px 2px rgb(0 0 0 / .3);
+}
+:root[data-mode="light"] { color-scheme: light; }
 
 html, body, #root { height: 100%; }
 body {

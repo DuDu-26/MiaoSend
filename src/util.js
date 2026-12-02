@@ -41,6 +41,13 @@ export function themeHex(id) {
   if (isCustomColor(id)) return id;
   return (THEMES.find((x) => x.id === id) || THEMES[0]).color;
 }
+export function applyMode(mode) {
+  const m = mode === 'light' || mode === 'dark' ? mode : null;
+  if (m) document.documentElement.dataset.mode = m;
+  else delete document.documentElement.dataset.mode;
+  window.api?.setWindowTheme?.(m);
+}
+
 export function applyTheme(id) {
   document.documentElement.style.setProperty('--accent', themeHex(id));
 }

@@ -46,6 +46,8 @@ pub struct Config {
     pub theme_color: String,
     /// 关闭窗口时：ask（第一次询问）| tray（缩到托盘）| quit（直接退出）
     pub close_action: String,
+    /// 外观：system（跟随系统）| light | dark
+    pub appearance: String,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -66,6 +68,7 @@ impl Default for Config {
             timeout_seconds: 60,
             theme_color: "blue".into(),
             close_action: "ask".into(),
+            appearance: "system".into(),
         }
     }
 }
@@ -270,7 +273,7 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
     let mut builder = Message::builder()
         .from(mailbox(&cfg.from_name, &cfg.from_address)?)
         .subject(subject)
-        .user_agent("MiaoSend 1.5.1".into());
+        .user_agent("MiaoSend 1.6".into());
     for r in recipients {
         builder = builder.to(mailbox(&r.name, &r.address)?);
     }

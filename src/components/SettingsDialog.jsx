@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, MonitorUp, MousePointerClick, Pipette, Plug, Plus, Trash2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
-import { THEMES, applyTheme, isCustomColor } from '../util.js';
+import { THEMES, applyMode, applyTheme, isCustomColor } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -63,6 +63,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   }
 
   const pickTheme = (id) => { set('themeColor', id); applyTheme(id); };
+  const pickMode = (m) => { set('appearance', m); applyMode(m); };
 
   const tabs = [
     ['server', '服务器'],
@@ -197,6 +198,19 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
 
         <Tabs.Content value="look" className="outline-none">
+          <Label>浅色 / 深色</Label>
+          <div className="mb-5 mt-1 grid grid-cols-3 gap-2.5">
+            {[['system', '跟随系统', Monitor], ['light', '浅色', Sun], ['dark', '深色', Moon]].map(([id, name, Icon]) => {
+              const on = (d.appearance === 'light' || d.appearance === 'dark' ? d.appearance : 'system') === id;
+              return (
+                <button key={id} onClick={() => pickMode(id)}
+                  className={`flex items-center gap-2.5 rounded-[12px] border px-3 py-2.5 text-[13px] font-medium transition-colors ${on ? 'border-[var(--accent)] bg-accent-soft text-accent' : 'border-[var(--line-strong)] hover:bg-[var(--panel-2)]'}`}>
+                  <Icon size={17} />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
           <Label>主题色</Label>
           <div className="mt-1 grid grid-cols-3 gap-2.5">
             {THEMES.map((t) => {

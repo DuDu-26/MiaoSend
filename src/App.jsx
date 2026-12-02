@@ -8,7 +8,7 @@ import { FileBadge, Switch } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
-import { applyTheme, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
+import { applyMode, applyTheme, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
@@ -173,6 +173,7 @@ export default function App() {
 
   // 主题色：设置窗口关闭（含取消）时回到已保存的颜色
   useEffect(() => { if (cfg && !settingsOpen) applyTheme(cfg.themeColor); }, [cfg?.themeColor, settingsOpen]);
+  useEffect(() => { if (cfg && !settingsOpen) applyMode(cfg.appearance); }, [cfg?.appearance, settingsOpen]);
 
   if (!cfg) return null;
 

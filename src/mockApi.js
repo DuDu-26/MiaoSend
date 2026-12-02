@@ -22,6 +22,7 @@ export function installMockApi() {
     closeAfterMenuSend: true,
     timeoutSeconds: 60,
     themeColor: params.get('t') || 'blue',
+    appearance: params.get('m') || 'system',
     closeAction: 'ask',
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
@@ -59,6 +60,7 @@ export function installMockApi() {
     quit: async () => {},
     clearHistory: async () => { history.length = 0; return []; },
     hideToTray: async () => {},
+    setWindowTheme: async () => {},
     getAutostart: async () => autostart,
     setAutostart: async (v) => (autostart = v),
     onCloseAsk: (cb) => { window.__askClose = cb; return () => {}; },
