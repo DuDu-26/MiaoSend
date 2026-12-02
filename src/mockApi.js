@@ -55,6 +55,7 @@ export function installMockApi() {
     createShortcut: async () => ({ ok: true }),
     openDataDir: async () => {},
     quit: async () => {},
+    clearHistory: async () => { history.length = 0; return []; },
     onIncoming: () => () => {},
   };
 }

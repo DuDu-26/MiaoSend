@@ -1,3 +1,4 @@
+import { extColor } from '../util.js';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
@@ -15,14 +16,14 @@ export function Switch({ checked, onCheckedChange, id }) {
   );
 }
 
-export function Dialog({ open, onOpenChange, title, description, children, footer, width = 520 }) {
+export function Dialog({ open, onOpenChange, title, description, children, footer, width = 520, height }) {
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
         <DialogPrimitive.Content
           className="dialog-content panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl shadow-2xl outline-none"
-          style={{ maxWidth: width }}
+          style={{ maxWidth: width, height: height ? `min(${height}px, calc(100vh - 32px))` : undefined }}
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
@@ -47,13 +48,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
 }
 
 export function FileBadge({ name, size = 36 }) {
-  const ext = (name.includes('.') ? name.split('.').pop() : '').toLowerCase().slice(0, 4) || '文件';
+  const [color, ext] = extColor(name);
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-[10px] bg-accent-soft font-semibold uppercase tracking-wide text-accent"
-      style={{ width: size, height: size, fontSize: size >= 34 ? 10 : 9 }}
+      className="flex shrink-0 items-center justify-center rounded-[10px] font-bold uppercase tracking-wide text-white"
+      style={{ width: size, height: size, fontSize: size >= 34 ? 10 : 9, background: color, boxShadow: 'inset 0 -2px 0 rgb(0 0 0 / .12)' }}
     >
-      {ext}
+      {ext.slice(0, 4)}
     </div>
   );
 }

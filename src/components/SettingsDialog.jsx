@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, MonitorUp, MousePointerClick, Plug, Plus, Trash2, XCircle } from 'lucide-react';
+import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, MonitorUp, MousePointerClick, Pipette, Plug, Plus, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
-import { THEMES, applyTheme } from '../util.js';
+import { THEMES, applyTheme, isCustomColor } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -73,13 +73,14 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       onOpenChange={onOpenChange}
       title="设置"
       width={540}
+      height={620}
       footer={<>
         <button className="btn btn-outline" onClick={() => onOpenChange(false)}>取消</button>
         <button className="btn btn-primary min-w-[88px]" onClick={save}>保存</button>
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className="relative mb-5 grid grid-cols-5 rounded-[12px] bg-[var(--panel-2)] p-1">
+        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-5 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -205,6 +206,18 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
                 </button>
               );
             })}
+            {/* 自定义颜色：点开系统取色器 */}
+            <label className={`relative flex cursor-pointer items-center gap-2.5 rounded-[12px] border px-3 py-2.5 text-[13px] font-medium transition-colors ${isCustomColor(d.themeColor) ? 'border-[var(--accent)] bg-accent-soft' : 'border-[var(--line-strong)] hover:bg-[var(--panel-2)]'}`}>
+              <span className="flex size-6 items-center justify-center rounded-full text-white shadow-sm"
+                style={{ background: isCustomColor(d.themeColor) ? d.themeColor : 'conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#d946ef,#f43f5e)' }}>
+                {isCustomColor(d.themeColor) ? <Check size={14} strokeWidth={3} /> : null}
+              </span>
+              自定义
+              <Pipette size={14} className="muted ml-auto" />
+              <input type="color" className="absolute inset-0 cursor-pointer opacity-0"
+                value={isCustomColor(d.themeColor) ? d.themeColor : '#3071e1'}
+                onChange={(e) => pickTheme(e.target.value.toLowerCase())} />
+            </label>
           </div>
         </Tabs.Content>
 

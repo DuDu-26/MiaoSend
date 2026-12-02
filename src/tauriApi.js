@@ -20,6 +20,7 @@ export function installTauriApi() {
     createShortcut: (place) => invoke('create_shortcut', { place }),
     openDataDir: () => invoke('open_data_dir'),
     quit: () => invoke('quit'),
+    clearHistory: () => invoke('clear_history'),
     onIncoming: (cb) => {
       const p = listen('files:incoming', (e) => cb(e.payload));
       return () => { p.then((un) => un()); };

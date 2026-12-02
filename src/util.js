@@ -16,6 +16,18 @@ export function timeAgo(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+export function extColor(name) {
+  const ext = (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+  if (['xls', 'xlsx', 'csv', 'et'].includes(ext)) return ['#16a34a', ext];
+  if (['doc', 'docx', 'wps', 'txt', 'md', 'rtf'].includes(ext)) return ['#2563eb', ext];
+  if (['ppt', 'pptx', 'dps'].includes(ext)) return ['#ea580c', ext];
+  if (ext === 'pdf') return ['#dc2626', ext];
+  if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'heic', 'svg'].includes(ext)) return ['#9333ea', ext];
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return ['#ca8a04', ext];
+  if (['mp4', 'mov', 'avi', 'mkv', 'mp3', 'wav'].includes(ext)) return ['#db2777', ext];
+  return ['#64748b', ext || '文件'];
+}
+
 export const THEMES = [
   { id: 'blue', name: '妙蓝', color: '#3071e1' },
   { id: 'purple', name: '薰衣紫', color: '#8a63d2' },
@@ -24,7 +36,11 @@ export const THEMES = [
   { id: 'pink', name: '樱粉', color: '#e0628c' },
   { id: 'slate', name: '石墨', color: '#4b5563' },
 ];
+export const isCustomColor = (id) => /^#[0-9a-f]{6}$/i.test(id || '');
+export function themeHex(id) {
+  if (isCustomColor(id)) return id;
+  return (THEMES.find((x) => x.id === id) || THEMES[0]).color;
+}
 export function applyTheme(id) {
-  const t = THEMES.find((x) => x.id === id) || THEMES[0];
-  document.documentElement.style.setProperty('--accent', t.color);
+  document.documentElement.style.setProperty('--accent', themeHex(id));
 }

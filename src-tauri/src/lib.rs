@@ -201,6 +201,12 @@ fn open_data_dir(app: AppHandle) {
 }
 
 #[tauri::command]
+fn clear_history(app: AppHandle) -> Vec<Value> {
+    let _ = std::fs::remove_file(data_dir(&app).join("history.json"));
+    vec![]
+}
+
+#[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
 }
@@ -233,7 +239,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(pending)
         .invoke_handler(tauri::generate_handler![
-            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, quit
+            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history, quit
         ])
         .run(tauri::generate_context!())
         .expect("启动失败");

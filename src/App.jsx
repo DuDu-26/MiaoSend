@@ -312,11 +312,16 @@ export default function App() {
             </div>
             <div className="panel overflow-hidden rounded-[16px]">
               {history.slice(0, 4).map((h, i) => (
-                <div key={h.time + i} className="hairline flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0" title={h.ok ? '已发给 ' + h.to.join('、') : h.error}>
-                  <FileBadge name={h.files[0]?.name || ''} size={32} />
-                  <div className="min-w-0 flex-1 truncate text-[14px]">{h.files.map((f) => f.name).join('、')}</div>
-                  <span className="muted shrink-0 text-[13px]">{timeAgo(h.time)}</span>
-                  {h.ok ? <CheckCircle2 size={16} className="shrink-0 text-accent" /> : <XCircle size={16} className="shrink-0 text-red-500" />}
+                <div key={h.time + i} className="hairline flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
+                  <FileBadge name={h.files[0]?.name || ''} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px]">{h.files.map((f) => f.name).join('、')}</div>
+                    <div className={`mt-0.5 truncate text-[13px] ${h.ok ? 'muted' : 'text-red-500'}`} title={h.ok ? h.to.join('、') : h.error}>{h.ok ? '已发给 ' + h.to.join('、') : h.error}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="muted text-[12px]">{timeAgo(h.time)}</span>
+                    {h.ok ? <CheckCircle2 size={16} className="text-accent" /> : <XCircle size={16} className="text-red-500" />}
+                  </div>
                 </div>
               ))}
             </div>
@@ -352,7 +357,7 @@ export default function App() {
       </footer>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} />
-      <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} />
+      <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
       <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
     </div>
   );

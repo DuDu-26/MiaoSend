@@ -199,7 +199,7 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
     let mut builder = Message::builder()
         .from(mailbox(&cfg.from_name, &cfg.from_address)?)
         .subject(subject)
-        .user_agent("MiaoSend 1.3".into());
+        .user_agent("MiaoSend 1.4".into());
     for r in recipients {
         builder = builder.to(mailbox(&r.name, &r.address)?);
     }

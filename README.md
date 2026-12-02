@@ -12,7 +12,7 @@
 ![平台](https://img.shields.io/badge/平台-Windows%2010%20%2F%2011-3071e1?style=flat-square)
 ![安装包](https://img.shields.io/badge/安装包-%3C2MB-8a63d2?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-2-f29a3a?style=flat-square)
-![版本](https://img.shields.io/badge/版本-1.3.0-3071e1?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.4.0-3071e1?style=flat-square)
 
 <img src="docs/screenshots/hero.png" alt="妙传界面预览" />
 
@@ -28,8 +28,8 @@
 | 📝 **主题 / 正文模板** | 支持 `{文件名}` `{文件数}` `{总大小}` `{日期}` `{时间}` `{计算机}` `{用户}` 自动替换 |
 | 🔐 **密码安全** | 客户端专用密码用 Windows DPAPI 加密保存，只有当前 Windows 账户能解开 |
 | 🌐 **兼容内网邮箱** | 支持无加密 / STARTTLS / SSL，可忽略内网自签名证书；中文文件名附件不乱码 |
-| 🎨 **主题色** | 妙蓝、薰衣紫、暖橙、薄荷绿、樱粉、石墨六种主题色，浅色 / 深色模式跟随系统 |
-| 🕘 **发送记录** | 发给了谁、有没有成功，一目了然 |
+| 🎨 **主题色** | 六种预设主题色，也可以用取色器自定义；浅色 / 深色模式跟随系统 |
+| 🕘 **发送记录** | 发给了谁、有没有成功，一目了然；可一键清除 |
 | 🪶 **轻巧** | 安装包不到 2MB，免管理员权限；也有解压即用的绿色版 |
 
 ## 📸 截图
