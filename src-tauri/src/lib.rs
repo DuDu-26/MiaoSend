@@ -263,9 +263,11 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
     let open = MenuItem::with_id(app, "open", "打开妙传", true, None::<&str>)?;
     let auto = CheckMenuItem::with_id(app, "autostart", "开机自启", true, autostart_enabled(app.handle()), None::<&str>)?;
+    let devtools = MenuItem::with_id(app, "devtools", "调试工具（排查问题用）", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &auto, &sep, &quit])?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &auto, &sep, &devtools, &sep2, &quit])?;
     app.manage(TrayAutostart(auto.clone()));
 
     TrayIconBuilder::with_id("main")
@@ -276,6 +278,12 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id().as_ref() {
             "open" => show_main(app),
             "quit" => app.exit(0),
+            "devtools" => {
+                show_main(app);
+                if let Some(w) = app.get_webview_window("main") {
+                    w.open_devtools();
+                }
+            }
             "autostart" => {
                 let now = autostart_enabled(app);
                 let _ = set_autostart(app.clone(), !now);
