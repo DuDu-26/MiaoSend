@@ -45,7 +45,6 @@ export function applyMode(mode) {
   const m = mode === 'light' || mode === 'dark' ? mode : null;
   if (m) document.documentElement.dataset.mode = m;
   else delete document.documentElement.dataset.mode;
-  window.api?.setWindowTheme?.(m);
 }
 
 export function applyTheme(id) {

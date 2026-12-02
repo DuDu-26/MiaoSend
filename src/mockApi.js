@@ -60,7 +60,6 @@ export function installMockApi() {
     quit: async () => {},
     clearHistory: async () => { history.length = 0; return []; },
     hideToTray: async () => {},
-    setWindowTheme: async () => {},
     getAutostart: async () => autostart,
     setAutostart: async (v) => (autostart = v),
     onCloseAsk: (cb) => { window.__askClose = cb; return () => {}; },
