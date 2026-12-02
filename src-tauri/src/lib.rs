@@ -206,6 +206,92 @@ fn clear_history(app: AppHandle) -> Vec<Value> {
     vec![]
 }
 
+// ---------------- 托盘 / 关闭 / 开机自启 ----------------
+fn show_main(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+#[tauri::command]
+fn hide_to_tray(app: AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+}
+
+#[cfg(desktop)]
+fn autostart_enabled(app: &AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    #[cfg(desktop)]
+    return autostart_enabled(&app);
+    #[allow(unreachable_code)]
+    { let _ = app; false }
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_autostart::ManagerExt;
+        let m = app.autolaunch();
+        let r = if enabled { m.enable() } else { m.disable() };
+        r.map_err(|e| format!("设置开机自启失败：{}", e))?;
+        if let Some(item) = app.try_state::<TrayAutostart>() {
+            let _ = item.0.set_checked(enabled);
+        }
+        return Ok(autostart_enabled(&app));
+    }
+    #[allow(unreachable_code)]
+    { let _ = (app, enabled); Ok(false) }
+}
+
+#[cfg(desktop)]
+struct TrayAutostart(tauri::menu::CheckMenuItem<tauri::Wry>);
+
+#[cfg(desktop)]
+fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+
+    let open = MenuItem::with_id(app, "open", "打开妙传", true, None::<&str>)?;
+    let auto = CheckMenuItem::with_id(app, "autostart", "开机自启", true, autostart_enabled(app.handle()), None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
+    let sep = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &auto, &sep, &quit])?;
+    app.manage(TrayAutostart(auto.clone()));
+
+    TrayIconBuilder::with_id("main")
+        .icon(app.default_window_icon().cloned().expect("缺少图标"))
+        .tooltip("妙传")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, e| match e.id().as_ref() {
+            "open" => show_main(app),
+            "quit" => app.exit(0),
+            "autostart" => {
+                let now = autostart_enabled(app);
+                let _ = set_autostart(app.clone(), !now);
+                let _ = app.emit("autostart:changed", !now);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                show_main(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -225,21 +311,52 @@ pub fn run() {
         // 单实例：从右键“发送到”再次打开时，把文件交给已经开着的窗口
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let files = files_from_args(&argv);
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.show();
-                let _ = w.set_focus();
-            }
+            show_main(app);
             if !files.is_empty() {
                 let _ = app.emit("files:incoming", files);
             }
         }));
     }
+    #[cfg(desktop)]
+    {
+        builder = builder.plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--hidden"]),
+        ));
+    }
+    let start_hidden = args.iter().any(|a| a == "--hidden");
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(pending)
+        .setup(move |app| {
+            #[cfg(desktop)]
+            setup_tray(app)?;
+            // 开机自启时只待在托盘，不弹窗口
+            if !start_hidden {
+                show_main(app.handle());
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                match load_config(app).close_action.as_str() {
+                    "quit" => app.exit(0),
+                    "tray" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    _ => {
+                        // 第一次关闭：让界面问一下用户
+                        api.prevent_close();
+                        let _ = app.emit("close:ask", ());
+                    }
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history, quit
+            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history,
+            hide_to_tray, get_autostart, set_autostart, quit
         ])
         .run(tauri::generate_context!())
         .expect("启动失败");

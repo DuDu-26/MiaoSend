@@ -18,6 +18,11 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   const [showPass, setShowPass] = useState(false);
   const [test, setTest] = useState(null); // null | 'loading' | {ok, error}
   const [focusField, setFocusField] = useState('body');
+  const [autostart, setAutostart] = useState(false);
+  useEffect(() => { if (open) window.api.getAutostart?.().then(setAutostart); }, [open]);
+  async function toggleAutostart(v) {
+    try { setAutostart(await window.api.setAutostart(v)); } catch (e) { toast.error(String(e)); }
+  }
 
   useEffect(() => { if (open) { setD({ ...cfg, recipients: cfg.recipients.map((r) => ({ ...r })) }); setTest(null); } }, [open]);
   if (!d) return null;
@@ -230,6 +235,17 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
           </Row>
           <Row icon={<FolderOpen size={17} />} title="配置和发送记录">
             <button className="btn btn-outline h-8" onClick={() => window.api.openDataDir()}>打开</button>
+          </Row>
+          <Row title="关闭窗口时">
+            <div className="grid grid-cols-2 gap-1 rounded-[10px] bg-[var(--panel)] p-1">
+              {[['tray', '缩到托盘'], ['quit', '直接退出']].map(([id, name]) => (
+                <button key={id} onClick={() => set('closeAction', id)}
+                  className={`h-7 rounded-[7px] px-3 text-[13px] font-medium transition-colors ${(d.closeAction === 'quit' ? 'quit' : 'tray') === id ? 'bg-accent text-white' : 'muted hover:text-[var(--text)]'}`}>{name}</button>
+              ))}
+            </div>
+          </Row>
+          <Row title="开机自启（在托盘待命）">
+            <Switch checked={autostart} onCheckedChange={toggleAutostart} />
           </Row>
           <Row title="从右键发送后自动关闭">
             <Switch checked={d.closeAfterMenuSend} onCheckedChange={(v) => set('closeAfterMenuSend', v)} />

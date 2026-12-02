@@ -7,6 +7,7 @@ import {
 import { FileBadge, Switch } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
+import CloseAskDialog from './components/CloseAskDialog.jsx';
 import { applyTheme, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
@@ -24,6 +25,7 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState('server');
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [closeAsk, setCloseAsk] = useState(false);
   const launched = useRef(false);
   const cfgRef = useRef(null);
   cfgRef.current = cfg;
@@ -48,7 +50,7 @@ export default function App() {
         description: '发给 ' + recipients.map(recipientLabel).join('、') + (res.rejected?.length ? `（被拒：${res.rejected.join('，')}）` : ''),
       });
       setTimeout(() => setPhase((p) => (p === 'done' ? 'idle' : p)), 1800);
-      if (fromMenu && c.closeAfterMenuSend) setTimeout(() => window.api.quit(), 1600);
+      if (fromMenu && c.closeAfterMenuSend) setTimeout(() => (c.closeAction === 'quit' ? window.api.quit() : window.api.hideToTray()), 1600);
       return true;
     }
     setPhase('idle');
@@ -155,6 +157,19 @@ export default function App() {
     addFiles(await window.api.fileInfo(paths));
   };
   const pick = async () => { if (phase !== 'sending') addFiles(await window.api.pickFiles()); };
+
+  // 第一次点关闭时询问：缩到托盘还是退出
+  useEffect(() => window.api.onCloseAsk?.(() => setCloseAsk(true)), []);
+  async function chooseClose(action) {
+    setCloseAsk(false);
+    await saveCfg({ ...cfgRef.current, closeAction: action });
+    if (action === 'tray') {
+      await window.api.hideToTray();
+      toast('妙传已缩到右下角托盘', { description: '单击托盘里的小猫图标可以重新打开' });
+    } else {
+      await window.api.quit();
+    }
+  }
 
   // 主题色：设置窗口关闭（含取消）时回到已保存的颜色
   useEffect(() => { if (cfg && !settingsOpen) applyTheme(cfg.themeColor); }, [cfg?.themeColor, settingsOpen]);
@@ -357,6 +372,7 @@ export default function App() {
       </footer>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} />
+      <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
       <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
     </div>

@@ -1,6 +1,6 @@
 [package]
 name = "mailcore"
-version = "1.4.1"
+version = "1.5.0"
 edition = "2021"
 description = "妙传：SMTP 发送、模板、配置（桌面和安卓共用）"
 

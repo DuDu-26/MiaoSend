@@ -21,6 +21,17 @@ export function installTauriApi() {
     openDataDir: () => invoke('open_data_dir'),
     quit: () => invoke('quit'),
     clearHistory: () => invoke('clear_history'),
+    hideToTray: () => invoke('hide_to_tray'),
+    getAutostart: () => invoke('get_autostart'),
+    setAutostart: (enabled) => invoke('set_autostart', { enabled }),
+    onCloseAsk: (cb) => {
+      const p = listen('close:ask', () => cb());
+      return () => { p.then((un) => un()); };
+    },
+    onAutostartChanged: (cb) => {
+      const p = listen('autostart:changed', (e) => cb(e.payload));
+      return () => { p.then((un) => un()); };
+    },
     onIncoming: (cb) => {
       const p = listen('files:incoming', (e) => cb(e.payload));
       return () => { p.then((un) => un()); };

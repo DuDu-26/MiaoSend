@@ -22,6 +22,7 @@ export function installMockApi() {
     closeAfterMenuSend: true,
     timeoutSeconds: 60,
     themeColor: params.get('t') || 'blue',
+    closeAction: 'ask',
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
   const now = Date.now();
@@ -35,6 +36,7 @@ export function installMockApi() {
     { path: 'C:\\Users\\me\\Desktop\\会议纪要（终版）.docx', name: '会议纪要（终版）.docx', size: 81233 },
     { path: 'C:\\Users\\me\\Desktop\\现场照片.jpg', name: '现场照片.jpg', size: 3311223 },
   ];
+  let autostart = false;
   window.api = {
     init: async () => ({ config: cfg, history, incoming: scenario === 'files' ? sample : [], launchedWithFiles: false, version: '1.0.0', platform: 'win32' }),
     saveConfig: async (c) => (cfg = c),
@@ -56,6 +58,11 @@ export function installMockApi() {
     openDataDir: async () => {},
     quit: async () => {},
     clearHistory: async () => { history.length = 0; return []; },
+    hideToTray: async () => {},
+    getAutostart: async () => autostart,
+    setAutostart: async (v) => (autostart = v),
+    onCloseAsk: (cb) => { window.__askClose = cb; return () => {}; },
+    onAutostartChanged: () => () => {},
     onIncoming: () => () => {},
   };
 }
