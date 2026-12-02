@@ -1,0 +1,241 @@
+import { useEffect, useState } from 'react';
+import * as Tabs from '@radix-ui/react-tabs';
+import { toast } from 'sonner';
+import { motion, AnimatePresence } from 'motion/react';
+import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, MonitorUp, MousePointerClick, Plug, Plus, Trash2, XCircle } from 'lucide-react';
+import { Dialog, Label, Switch } from './ui.jsx';
+import { THEMES, applyTheme } from '../util.js';
+
+const SECURITY = [
+  { id: 'none', name: '无加密', port: 25 },
+  { id: 'starttls', name: 'STARTTLS', port: 587 },
+  { id: 'ssl', name: 'SSL', port: 465 },
+];
+const PLACEHOLDERS = ['{文件名}', '{文件数}', '{总大小}', '{日期}', '{时间}', '{计算机}', '{用户}'];
+
+export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave }) {
+  const [d, setD] = useState(cfg);
+  const [showPass, setShowPass] = useState(false);
+  const [test, setTest] = useState(null); // null | 'loading' | {ok, error}
+  const [focusField, setFocusField] = useState('body');
+
+  useEffect(() => { if (open) { setD({ ...cfg, recipients: cfg.recipients.map((r) => ({ ...r })) }); setTest(null); } }, [open]);
+  if (!d) return null;
+  const set = (k, v) => setD((p) => ({ ...p, [k]: v }));
+  const setR = (i, k, v) => setD((p) => ({ ...p, recipients: p.recipients.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
+
+  async function runTest() {
+    setTest('loading');
+    setTest(await window.api.test(d));
+  }
+
+  async function save() {
+    const recipients = d.recipients
+      .map((r) => ({ ...r, name: r.name.trim(), address: r.address.trim() }))
+      .filter((r) => r.address || r.name);
+    const bad = recipients.filter((r) => !/^[^\s@]+@[^\s@]+$/.test(r.address));
+    if (bad.length) {
+      onTabChange('recipients');
+      toast.error('收件人地址格式不对', { description: bad.map((r) => r.address || r.name).join('、') });
+      return;
+    }
+    let fromAddress = d.fromAddress.trim();
+    if (!fromAddress && d.userName.includes('@')) fromAddress = d.userName.trim();
+    await onSave({ ...d, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
+    toast.success('设置已保存');
+    onOpenChange(false);
+  }
+
+  async function shortcut(where) {
+    const r = await window.api.createShortcut(where);
+    if (r.ok) toast.success(where === 'sendto' ? '已添加到“发送到”菜单' : '已创建桌面快捷方式');
+    else toast.error(r.error);
+  }
+
+  function insertPlaceholder(p) {
+    const k = focusField === 'subject' ? 'subjectTemplate' : 'bodyTemplate';
+    set(k, d[k] + p);
+  }
+
+  const pickTheme = (id) => { set('themeColor', id); applyTheme(id); };
+
+  const tabs = [
+    ['server', '服务器'],
+    ['recipients', '收件人'],
+    ['template', '模板'],
+    ['look', '外观'],
+    ['more', '其他'],
+  ];
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="设置"
+      width={540}
+      footer={<>
+        <button className="btn btn-outline" onClick={() => onOpenChange(false)}>取消</button>
+        <button className="btn btn-primary min-w-[88px]" onClick={save}>保存</button>
+      </>}
+    >
+      <Tabs.Root value={tab} onValueChange={onTabChange}>
+        <Tabs.List className="relative mb-5 grid grid-cols-5 rounded-[12px] bg-[var(--panel-2)] p-1">
+          {tabs.map(([id, name]) => (
+            <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
+              {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
+              {name}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+
+        <Tabs.Content value="server" className="space-y-4 outline-none">
+          <div className="grid grid-cols-[1fr_96px] gap-3">
+            <div>
+              <Label htmlFor="host">SMTP 服务器</Label>
+              <input id="host" className="field" value={d.smtpHost} onChange={(e) => set('smtpHost', e.target.value)} placeholder="mail.company.com" />
+            </div>
+            <div>
+              <Label htmlFor="port">端口</Label>
+              <input id="port" className="field" inputMode="numeric" value={d.smtpPort} onChange={(e) => set('smtpPort', e.target.value.replace(/\D/g, ''))} />
+            </div>
+          </div>
+          <div>
+            <Label>加密方式</Label>
+            <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-[var(--panel-2)] p-1">
+              {SECURITY.map((s) => (
+                <button key={s.id} onClick={() => setD((p) => ({ ...p, security: s.id, smtpPort: [25, 465, 587].includes(Number(p.smtpPort)) ? s.port : p.smtpPort }))}
+                  className={`h-8 rounded-[9px] text-[13px] font-medium transition-colors ${d.security === s.id ? 'bg-accent text-white shadow-sm' : 'muted hover:text-[var(--text)]'}`}>
+                  {s.name}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="user">登录账号</Label>
+              <input id="user" className="field" value={d.userName} onChange={(e) => set('userName', e.target.value)} placeholder="name@company.com" />
+            </div>
+            <div>
+              <Label htmlFor="pass">客户端专用密码</Label>
+              <div className="relative">
+                <input id="pass" className="field pr-9" type={showPass ? 'text' : 'password'} value={d.password} onChange={(e) => set('password', e.target.value)} />
+                <button className="muted absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:text-[var(--text)]" onClick={() => setShowPass((v) => !v)} title={showPass ? '隐藏' : '显示'}>
+                  {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="from">发件地址</Label>
+              <input id="from" className="field" value={d.fromAddress} onChange={(e) => set('fromAddress', e.target.value)} placeholder={d.userName.includes('@') ? d.userName : 'name@company.com'} />
+            </div>
+            <div>
+              <Label htmlFor="fromName">发件人名称</Label>
+              <input id="fromName" className="field" value={d.fromName} onChange={(e) => set('fromName', e.target.value)} placeholder="可选" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[14px]">
+              <Switch checked={d.ignoreCertErrors} onCheckedChange={(v) => set('ignoreCertErrors', v)} />
+              忽略证书错误
+            </label>
+            <button className="btn btn-outline" onClick={runTest} disabled={test === 'loading' || !d.smtpHost}>
+              {test === 'loading' ? <Loader2 size={15} className="animate-spin" /> : <Plug size={15} />} 测试连接
+            </button>
+          </div>
+          <AnimatePresence mode="wait">
+            {test && test !== 'loading' && (
+              <motion.div key={String(test.ok)} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                className={`flex items-start gap-2 rounded-[10px] px-3 py-2.5 text-[13px] ${test.ok ? 'bg-accent-soft text-accent' : 'bg-red-500/10 text-red-500'}`}>
+                {test.ok ? <CheckCircle2 size={16} className="mt-px shrink-0" /> : <XCircle size={16} className="mt-px shrink-0" />}
+                <span>{test.ok ? (d.userName ? '连接并登录成功' : '连接成功') : test.error}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Tabs.Content>
+
+        <Tabs.Content value="recipients" className="outline-none">
+          <div className="space-y-2">
+            <AnimatePresence initial={false}>
+              {d.recipients.map((r, i) => (
+                <motion.div key={i} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="grid grid-cols-[120px_1fr_36px] gap-2">
+                  <input className="field" value={r.name} onChange={(e) => setR(i, 'name', e.target.value)} placeholder="名称" />
+                  <input className="field" value={r.address} onChange={(e) => setR(i, 'address', e.target.value)} placeholder="邮箱地址" autoFocus={!r.address && !r.name} />
+                  <button className="btn btn-ghost icon-btn hover:!text-red-500" title="删除" onClick={() => setD((p) => ({ ...p, recipients: p.recipients.filter((_, j) => j !== i) }))}>
+                    <Trash2 size={16} />
+                  </button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+          <button className="btn btn-outline mt-3 w-full border-dashed" onClick={() => setD((p) => ({ ...p, recipients: [...p.recipients, { name: '', address: '', checked: true }] }))}>
+            <Plus size={15} /> 添加收件人
+          </button>
+        </Tabs.Content>
+
+        <Tabs.Content value="template" className="space-y-4 outline-none">
+          <div>
+            <Label htmlFor="subj">主题</Label>
+            <input id="subj" className="field" value={d.subjectTemplate} onFocus={() => setFocusField('subject')} onChange={(e) => set('subjectTemplate', e.target.value)} />
+          </div>
+          <div>
+            <Label htmlFor="bodyT">正文</Label>
+            <textarea id="bodyT" className="field min-h-[120px] resize-y" value={d.bodyTemplate} onFocus={() => setFocusField('body')} onChange={(e) => set('bodyTemplate', e.target.value)} />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {PLACEHOLDERS.map((p) => (
+              <button key={p} onClick={() => insertPlaceholder(p)} title="插入" className="rounded-[8px] bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent transition hover:brightness-95">{p}</button>
+            ))}
+          </div>
+        </Tabs.Content>
+
+        <Tabs.Content value="look" className="outline-none">
+          <Label>主题色</Label>
+          <div className="mt-1 grid grid-cols-3 gap-2.5">
+            {THEMES.map((t) => {
+              const on = (d.themeColor || 'blue') === t.id;
+              return (
+                <button key={t.id} onClick={() => pickTheme(t.id)}
+                  className={`flex items-center gap-2.5 rounded-[12px] border px-3 py-2.5 text-[13px] font-medium transition-colors ${on ? 'border-[var(--accent)] bg-accent-soft' : 'border-[var(--line-strong)] hover:bg-[var(--panel-2)]'}`}>
+                  <span className="flex size-6 items-center justify-center rounded-full text-white shadow-sm" style={{ background: t.color }}>
+                    {on ? <Check size={14} strokeWidth={3} /> : null}
+                  </span>
+                  {t.name}
+                </button>
+              );
+            })}
+          </div>
+        </Tabs.Content>
+
+        <Tabs.Content value="more" className="space-y-2 outline-none">
+          <Row icon={<MousePointerClick size={17} />} title="添加到右键“发送到”菜单">
+            <button className="btn btn-outline h-8" onClick={() => shortcut('sendto')}>添加</button>
+          </Row>
+          <Row icon={<MonitorUp size={17} />} title="创建桌面快捷方式">
+            <button className="btn btn-outline h-8" onClick={() => shortcut('desktop')}>创建</button>
+          </Row>
+          <Row icon={<FolderOpen size={17} />} title="配置和发送记录">
+            <button className="btn btn-outline h-8" onClick={() => window.api.openDataDir()}>打开</button>
+          </Row>
+          <Row title="从右键发送后自动关闭">
+            <Switch checked={d.closeAfterMenuSend} onCheckedChange={(v) => set('closeAfterMenuSend', v)} />
+          </Row>
+          <Row title="超时（秒）">
+            <input className="field h-8 w-20 bg-[var(--panel)] text-center" inputMode="numeric" value={d.timeoutSeconds} onChange={(e) => set('timeoutSeconds', Number(e.target.value.replace(/\D/g, '')) || 60)} />
+          </Row>
+        </Tabs.Content>
+      </Tabs.Root>
+    </Dialog>
+  );
+}
+
+function Row({ icon, title, children }) {
+  return (
+    <div className="flex min-h-[52px] items-center gap-3 rounded-[12px] bg-[var(--panel-2)] px-3.5 py-2">
+      {icon ? <div className="text-accent">{icon}</div> : null}
+      <div className="min-w-0 flex-1 text-[14px]">{title}</div>
+      {children}
+    </div>
+  );
+}

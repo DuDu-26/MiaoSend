@@ -1,0 +1,240 @@
+mod secret;
+
+use mailcore::{Config, FileInfo, Recipient};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State};
+
+#[derive(Default)]
+struct Pending {
+    files: Mutex<Vec<FileInfo>>,
+    launched_with_files: Mutex<bool>,
+}
+
+// ---------------- 存储 ----------------
+fn data_dir(app: &AppHandle) -> PathBuf {
+    // 便携模式：exe 同目录有 portable.txt 时，配置放在程序目录的 data 下
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            if dir.join("portable.txt").exists() {
+                return dir.join("data");
+            }
+        }
+    }
+    let dir = app.path().app_config_dir().unwrap_or_else(|_| PathBuf::from("."));
+    migrate_old_config(&dir);
+    dir
+}
+
+/// 改名前（文件快发）的配置在 com.filequickmail.app 目录，首次运行时搬过来，设置和密码都不用重填
+fn migrate_old_config(new_dir: &std::path::Path) {
+    if new_dir.join("config.json").exists() {
+        return;
+    }
+    let Some(parent) = new_dir.parent() else { return };
+    let old = parent.join("com.filequickmail.app");
+    if !old.join("config.json").exists() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(new_dir);
+    for f in ["config.json", "history.json"] {
+        let _ = std::fs::copy(old.join(f), new_dir.join(f));
+    }
+}
+
+fn load_config(app: &AppHandle) -> Config {
+    let path = data_dir(app).join("config.json");
+    let raw: Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+    let mut cfg: Config = serde_json::from_value(raw.clone()).unwrap_or_default();
+    cfg.password = raw.get("passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
+    cfg
+}
+
+fn save_config_file(app: &AppHandle, cfg: &Config) -> Result<(), String> {
+    let dir = data_dir(app);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut v = serde_json::to_value(cfg).map_err(|e| e.to_string())?;
+    if let Some(o) = v.as_object_mut() {
+        o.remove("password"); // 明文密码不落盘
+        o.insert("passwordEnc".into(), Value::String(secret::encrypt(&cfg.password)));
+    }
+    let tmp = dir.join("config.json.tmp");
+    std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join("config.json")).map_err(|e| e.to_string())
+}
+
+fn read_history(app: &AppHandle) -> Vec<Value> {
+    std::fs::read_to_string(data_dir(app).join("history.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+}
+
+fn add_history(app: &AppHandle, entry: Value) -> Vec<Value> {
+    let mut list = read_history(app);
+    list.insert(0, entry);
+    list.truncate(200);
+    let dir = data_dir(app);
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::write(dir.join("history.json"), serde_json::to_string_pretty(&list).unwrap());
+    list.truncate(50);
+    list
+}
+
+fn files_from_args(args: &[String]) -> Vec<FileInfo> {
+    args.iter().skip(1).filter(|a| !a.starts_with('-')).filter_map(|a| mailcore::file_info(a)).collect()
+}
+
+// ---------------- 命令 ----------------
+#[tauri::command]
+fn app_init(app: AppHandle, pending: State<Pending>) -> Value {
+    let files: Vec<FileInfo> = std::mem::take(&mut *pending.files.lock().unwrap());
+    json!({
+        "config": load_config(&app),
+        "history": read_history(&app).into_iter().take(50).collect::<Vec<_>>(),
+        "incoming": files,
+        "launchedWithFiles": *pending.launched_with_files.lock().unwrap(),
+        "version": app.package_info().version.to_string(),
+        "platform": std::env::consts::OS,
+    })
+}
+
+#[tauri::command]
+fn save_config(app: AppHandle, cfg: Config) -> Result<Config, String> {
+    save_config_file(&app, &cfg)?;
+    Ok(load_config(&app))
+}
+
+#[tauri::command]
+fn file_info(paths: Vec<String>) -> Vec<FileInfo> {
+    paths.iter().filter_map(|p| mailcore::file_info(p)).collect()
+}
+
+#[tauri::command]
+fn render(template: String, files: Vec<FileInfo>) -> String {
+    mailcore::render(&template, &files)
+}
+
+#[tauri::command]
+async fn mail_test(cfg: Config) -> Value {
+    let r = tauri::async_runtime::spawn_blocking(move || mailcore::test(&cfg)).await.unwrap_or_else(|e| Err(e.to_string()));
+    match r {
+        Ok(()) => json!({ "ok": true }),
+        Err(e) => json!({ "ok": false, "error": e }),
+    }
+}
+
+#[derive(Deserialize)]
+struct SendPayload {
+    files: Vec<FileInfo>,
+    recipients: Vec<Recipient>,
+    subject: String,
+    body: String,
+}
+
+#[tauri::command]
+async fn mail_send(app: AppHandle, payload: SendPayload) -> Value {
+    let cfg = load_config(&app);
+    let started = std::time::Instant::now();
+    let mut entry = json!({
+        "time": chrono::Local::now().to_rfc3339(),
+        "files": payload.files.iter().map(|f| json!({ "name": f.name, "size": f.size })).collect::<Vec<_>>(),
+        "to": payload.recipients.iter().map(|r| r.address.clone()).collect::<Vec<_>>(),
+        "subject": payload.subject,
+    });
+    let r = tauri::async_runtime::spawn_blocking(move || {
+        mailcore::send(&cfg, &payload.files, &payload.recipients, &payload.subject, &payload.body)
+    })
+    .await
+    .unwrap_or_else(|e| Err(e.to_string()));
+    match r {
+        Ok(_) => {
+            entry["ok"] = json!(true);
+            entry["ms"] = json!(started.elapsed().as_millis() as u64);
+            json!({ "ok": true, "rejected": [], "history": add_history(&app, entry) })
+        }
+        Err(e) => {
+            entry["ok"] = json!(false);
+            entry["error"] = json!(e);
+            json!({ "ok": false, "error": e, "history": add_history(&app, entry) })
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct OpResult {
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[tauri::command]
+fn create_shortcut(app: AppHandle, place: String) -> OpResult {
+    #[cfg(windows)]
+    {
+        let dir = if place == "sendto" {
+            std::env::var("APPDATA").map(|a| PathBuf::from(a).join("Microsoft\\Windows\\SendTo")).ok()
+        } else {
+            app.path().desktop_dir().ok()
+        };
+        let Some(dir) = dir else { return OpResult { ok: false, error: Some("找不到目标文件夹".into()) } };
+        let exe = match std::env::current_exe() { Ok(p) => p, Err(e) => return OpResult { ok: false, error: Some(e.to_string()) } };
+        let res = mslnk::ShellLink::new(&exe).and_then(|mut l| {
+            if let Some(d) = exe.parent() { l.set_working_dir(Some(d.to_string_lossy().to_string())); }
+            l.set_name(Some("把文件一键发到预设邮箱".into()));
+            l.set_icon_location(Some(exe.to_string_lossy().to_string()));
+            l.create_lnk(dir.join("妙传.lnk"))
+        });
+        // 改名前创建的旧快捷方式一并清掉
+        let _ = std::fs::remove_file(dir.join("文件快发.lnk"));
+        return match res { Ok(_) => OpResult { ok: true, error: None }, Err(e) => OpResult { ok: false, error: Some(format!("创建快捷方式失败：{}", e)) } };
+    }
+    #[allow(unreachable_code)]
+    { let _ = (app, place); OpResult { ok: false, error: Some("只支持 Windows".into()) } }
+}
+
+#[tauri::command]
+fn open_data_dir(app: AppHandle) {
+    let dir = data_dir(&app);
+    let _ = std::fs::create_dir_all(&dir);
+    #[cfg(windows)]
+    { let _ = std::process::Command::new("explorer").arg(&dir).spawn(); }
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+    let initial = files_from_args(&args);
+    let pending = Pending::default();
+    *pending.launched_with_files.lock().unwrap() = !initial.is_empty();
+    *pending.files.lock().unwrap() = initial;
+
+    let mut builder = tauri::Builder::default();
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        // 单实例：从右键“发送到”再次打开时，把文件交给已经开着的窗口
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let files = files_from_args(&argv);
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.show();
+                let _ = w.set_focus();
+            }
+            if !files.is_empty() {
+                let _ = app.emit("files:incoming", files);
+            }
+        }));
+    }
+    builder
+        .plugin(tauri_plugin_dialog::init())
+        .manage(pending)
+        .invoke_handler(tauri::generate_handler![
+            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, quit
+        ])
+        .run(tauri::generate_context!())
+        .expect("启动失败");
+}

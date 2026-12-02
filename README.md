@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="docs/logo.png" width="112" alt="妙传 logo" />
+
+# 妙传 MiaoSend
+
+**拖进来，就送达。**
+
+把文件拖进窗口，或在文件上右键「发送到 → 妙传」，就能一键发到预设的邮箱。<br/>
+专为“经常要把文件传到公司内网邮箱”的场景设计：不用再打开邮箱、填地址、添附件、点发送。
+
+![平台](https://img.shields.io/badge/平台-Windows%2010%20%2F%2011-3071e1?style=flat-square)
+![安装包](https://img.shields.io/badge/安装包-%3C2MB-8a63d2?style=flat-square)
+![Tauri](https://img.shields.io/badge/Tauri-2-f29a3a?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.3.0-3071e1?style=flat-square)
+
+<img src="docs/screenshots/hero.png" alt="妙传界面预览" />
+
+</div>
+
+## ✨ 功能
+
+| | |
+|---|---|
+| 🐾 **拖入即发** | 拖入文件或点击选择，立即发给勾选的收件人；也可以关掉「拖入即发」，先改主题和正文再发送 |
+| 🖱️ **右键直达** | 一键加入 Windows 右键「发送到」菜单，选中文件 → 发送到 → 妙传，不用打开软件 |
+| 👥 **多个预设收件人** | 常用地址存起来，主界面点一下就能切换这次发给谁 |
+| 📝 **主题 / 正文模板** | 支持 `{文件名}` `{文件数}` `{总大小}` `{日期}` `{时间}` `{计算机}` `{用户}` 自动替换 |
+| 🔐 **密码安全** | 客户端专用密码用 Windows DPAPI 加密保存，只有当前 Windows 账户能解开 |
+| 🌐 **兼容内网邮箱** | 支持无加密 / STARTTLS / SSL，可忽略内网自签名证书；中文文件名附件不乱码 |
+| 🎨 **主题色** | 妙蓝、薰衣紫、暖橙、薄荷绿、樱粉、石墨六种主题色，浅色 / 深色模式跟随系统 |
+| 🕘 **发送记录** | 发给了谁、有没有成功，一目了然 |
+| 🪶 **轻巧** | 安装包不到 2MB，免管理员权限；也有解压即用的绿色版 |
+
+## 📸 截图
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/main-light.png" width="360" /><br/><sub>主界面</sub></td>
+    <td align="center"><img src="docs/screenshots/sent.png" width="360" /><br/><sub>发送成功</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings.png" width="360" /><br/><sub>邮件服务器设置</sub></td>
+    <td align="center"><img src="docs/screenshots/theme.png" width="360" /><br/><sub>主题色</sub></td>
+  </tr>
+</table>
+
+## 📦 安装
+
+到 [Releases](../../releases) 下载最新版本：
+
+- **`妙传_x.y.z_安装版.exe`**（推荐）：双击安装，不需要管理员权限；缺少 WebView2 运行库时会自动补装。
+- **`妙传_x.y.z_绿色版.zip`**：解压即用，`MiaoSend.exe` 和 `WebView2Loader.dll` 要放在同一个文件夹。需要系统自带 WebView2（Win11 和更新过的 Win10 都有）。
+
+## 🚀 使用
+
+1. **第一次打开**会进入设置，填写：
+   - SMTP 服务器、端口、加密方式（邮箱帮助页里一般都有，例如 465 + SSL）
+   - 登录账号和**客户端专用密码**（在邮箱网页后台生成，不是网页登录密码）
+   - 收件人（可以添加多个）
+2. 点 **测试连接**，看到“连接并登录成功”后保存。
+3. 以后**把文件拖进窗口**，就会直接发出去。
+4. 想用右键菜单：设置 → 其他 → 添加到右键“发送到”菜单。
+
+> 💡 配置保存在 `%APPDATA%\com.miaosend.app\`。在 exe 同目录放一个空的 `portable.txt`，配置就会改为保存在程序目录下，适合放 U 盘随身带。
+
+## 🛠️ 技术栈
+
+| 层 | 用到的技术 |
+|---|---|
+| 桌面外壳 | [Tauri 2](https://tauri.app)（WebView2），单实例、系统级拖放 |
+| 界面 | React 19 · Vite · Tailwind CSS 4 · Radix UI · Lucide 图标 · Motion 动效 · Sonner 提示 |
+| 发送核心 | Rust · [lettre](https://github.com/lettre/lettre)（native-tls / Windows SChannel） |
+| 安全 | Windows DPAPI 加密密码 |
+
+```
+MiaoSend/
+├── src/            界面（React）
+├── mailcore/       发送核心（Rust，不依赖 Tauri，桌面和安卓共用）
+├── src-tauri/      Tauri 外壳：配置读写、密码加密、右键菜单、单实例
+└── docs/           图标和截图
+```
+
+## 🧑‍💻 从源码构建
+
+**准备**：Node.js 20+、Rust（stable）。
+
+```bash
+npm install
+
+# 开发调试（在 Windows 上）
+npx tauri dev
+
+# 打包（在 Windows 上，生成 NSIS 安装包）
+npx tauri build
+```
+
+**在 Linux 上交叉编译 Windows 版**（不需要 Windows 机器）：
+
+```bash
+sudo apt install gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 nsis
+rustup target add x86_64-pc-windows-gnu
+npx tauri build --target x86_64-pc-windows-gnu
+# 产物：target/x86_64-pc-windows-gnu/release/bundle/nsis/妙传_x.y.z_x64-setup.exe
+```
+
+**只预览界面**（浏览器里，使用模拟数据）：
+
+```bash
+npm run dev     # 打开 http://localhost:5173/?s=files&t=purple
+```
+
+**测试发送核心**：
+
+```bash
+SMOKE_HOST=smtp.example.com SMOKE_PORT=465 SMOKE_SECURITY=ssl \
+SMOKE_USER=me@example.com SMOKE_PASS='客户端专用密码' SMOKE_FROM=me@example.com SMOKE_TO=you@example.com \
+cargo run -p mailcore --example smoke -- ./某个文件.pdf
+```
+
+## 🗺️ 计划
+
+- [ ] 安卓版：复用 `src/` 界面和 `mailcore`，通过系统「分享到 → 妙传」发送
+- [ ] 发送大附件时显示进度
+
+---
+
+<div align="center"><sub>妙传 · 让文件像纸飞机一样，一下就飞到</sub></div>

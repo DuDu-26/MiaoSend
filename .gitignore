@@ -1,0 +1,11 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.log
+.DS_Store
+# 本地配置/记录（含加密密码），不要提交
+config.json
+history.json
+portable.txt
+data/

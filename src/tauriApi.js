@@ -1,0 +1,38 @@
+// 把 Tauri 的 Rust 命令包装成界面使用的 window.api（与浏览器预览用的 mockApi 接口一致）
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { open } from '@tauri-apps/plugin-dialog';
+
+export function installTauriApi() {
+  window.api = {
+    init: () => invoke('app_init'),
+    saveConfig: (cfg) => invoke('save_config', { cfg }),
+    pickFiles: async () => {
+      const r = await open({ multiple: true, directory: false, title: '选择要发送的文件' });
+      if (!r) return [];
+      return invoke('file_info', { paths: Array.isArray(r) ? r : [r] });
+    },
+    fileInfo: (paths) => invoke('file_info', { paths }),
+    render: (template, files) => invoke('render', { template, files }),
+    test: (cfg) => invoke('mail_test', { cfg }),
+    send: (payload) => invoke('mail_send', { payload }),
+    createShortcut: (place) => invoke('create_shortcut', { place }),
+    openDataDir: () => invoke('open_data_dir'),
+    quit: () => invoke('quit'),
+    onIncoming: (cb) => {
+      const p = listen('files:incoming', (e) => cb(e.payload));
+      return () => { p.then((un) => un()); };
+    },
+    // 系统级拖放：Tauri 直接给出文件路径
+    onDragDrop: (handlers) => {
+      const p = getCurrentWebview().onDragDropEvent((e) => {
+        const t = e.payload.type;
+        if (t === 'enter') handlers.enter?.();
+        else if (t === 'leave') handlers.leave?.();
+        else if (t === 'drop') handlers.drop?.(e.payload.paths || []);
+      });
+      return () => { p.then((un) => un()); };
+    },
+  };
+}

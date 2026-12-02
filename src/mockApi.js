@@ -1,0 +1,60 @@
+// 仅用于在浏览器里预览界面（不在 Electron 中运行时）
+export function installMockApi() {
+  const params = new URLSearchParams(location.search);
+  const scenario = params.get('s') || 'ready';
+  let cfg = {
+    smtpHost: scenario === 'empty' ? '' : 'mail.company.local',
+    smtpPort: 25,
+    security: 'none',
+    ignoreCertErrors: true,
+    userName: 'zhangsan@company.local',
+    password: '••••',
+    fromAddress: scenario === 'empty' ? '' : 'zhangsan@company.local',
+    fromName: '张三',
+    recipients: scenario === 'empty' ? [] : [
+      { name: '内网文件柜', address: 'files@intra.company.local', checked: true },
+      { name: '李四（内网）', address: 'lisi@intra.company.local', checked: true },
+      { name: '项目组', address: 'project@intra.company.local', checked: false },
+    ],
+    subjectTemplate: '文件：{文件名}',
+    bodyTemplate: '附件为 {文件名}，共 {文件数} 个文件（{总大小}），发送于 {日期} {时间}。',
+    autoSend: scenario !== 'files',
+    closeAfterMenuSend: true,
+    timeoutSeconds: 60,
+    themeColor: params.get('t') || 'blue',
+  };
+  const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
+  const now = Date.now();
+  const history = [
+    { time: new Date(now - 6e5).toISOString(), ok: true, files: [{ name: '2026年度预算表.xlsx', size: 482133 }], to: ['files@intra.company.local'], subject: '文件：2026年度预算表.xlsx' },
+    { time: new Date(now - 36e5).toISOString(), ok: true, files: [{ name: '会议纪要.docx', size: 81233 }, { name: '现场照片.jpg', size: 3311223 }], to: ['files@intra.company.local', 'lisi@intra.company.local'], subject: '文件：会议纪要.docx、现场照片.jpg' },
+    { time: new Date(now - 864e5).toISOString(), ok: false, error: '连接超时：请检查服务器地址、端口、加密方式，以及是否连上了内网/VPN', files: [{ name: '设计图纸.pdf', size: 9120000 }], to: ['files@intra.company.local'], subject: '文件：设计图纸.pdf' },
+  ];
+  const sample = [
+    { path: 'C:\\Users\\me\\Desktop\\2026年度预算表.xlsx', name: '2026年度预算表.xlsx', size: 482133 },
+    { path: 'C:\\Users\\me\\Desktop\\会议纪要（终版）.docx', name: '会议纪要（终版）.docx', size: 81233 },
+    { path: 'C:\\Users\\me\\Desktop\\现场照片.jpg', name: '现场照片.jpg', size: 3311223 },
+  ];
+  window.api = {
+    init: async () => ({ config: cfg, history, incoming: scenario === 'files' ? sample : [], launchedWithFiles: false, version: '1.0.0', platform: 'win32' }),
+    saveConfig: async (c) => (cfg = c),
+    pickFiles: async () => sample.slice(0, 2),
+    pathOf: (f) => 'C:\\mock\\' + f.name,
+    fileInfo: async (paths) => paths.map((p) => ({ path: p, name: p.split('\\').pop(), size: 123456 })),
+    render: async (t, files) => {
+      const d = new Date();
+      return String(t)
+        .replaceAll('{文件名}', files.map((f) => f.name).join('、'))
+        .replaceAll('{文件数}', files.length)
+        .replaceAll('{总大小}', fmt(files.reduce((s, f) => s + f.size, 0)))
+        .replaceAll('{日期}', d.toISOString().slice(0, 10))
+        .replaceAll('{时间}', d.toTimeString().slice(0, 5));
+    },
+    test: async () => { await new Promise((r) => setTimeout(r, 700)); return { ok: true }; },
+    send: async () => { await new Promise((r) => setTimeout(r, scenario === 'sending' ? 1e9 : 1200)); return { ok: true, rejected: [], history }; },
+    createShortcut: async () => ({ ok: true }),
+    openDataDir: async () => {},
+    quit: async () => {},
+    onIncoming: () => () => {},
+  };
+}

@@ -1,0 +1,68 @@
+import * as SwitchPrimitive from '@radix-ui/react-switch';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { X } from 'lucide-react';
+
+export function Switch({ checked, onCheckedChange, id }) {
+  return (
+    <SwitchPrimitive.Root
+      id={id}
+      checked={checked}
+      onCheckedChange={onCheckedChange}
+      className="relative h-[22px] w-[38px] shrink-0 cursor-pointer rounded-full bg-[var(--line-strong)] transition-colors duration-200 data-[state=checked]:bg-accent"
+    >
+      <SwitchPrimitive.Thumb className="block size-[18px] translate-x-[2px] rounded-full bg-white shadow-sm transition-transform duration-200 ease-out-quint data-[state=checked]:translate-x-[18px]" />
+    </SwitchPrimitive.Root>
+  );
+}
+
+export function Dialog({ open, onOpenChange, title, description, children, footer, width = 520 }) {
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
+        <DialogPrimitive.Content
+          className="dialog-content panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl shadow-2xl outline-none"
+          style={{ maxWidth: width }}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
+            <div>
+              <DialogPrimitive.Title className="text-[17px] font-semibold">{title}</DialogPrimitive.Title>
+              {description ? (
+                <DialogPrimitive.Description className="muted mt-0.5 text-[13px]">{description}</DialogPrimitive.Description>
+              ) : (
+                <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
+              )}
+            </div>
+            <DialogPrimitive.Close className="btn btn-ghost icon-btn -mr-2 h-8 w-8" aria-label="关闭">
+              <X size={17} />
+            </DialogPrimitive.Close>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+          {footer ? <div className="hairline flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div> : null}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+export function FileBadge({ name, size = 36 }) {
+  const ext = (name.includes('.') ? name.split('.').pop() : '').toLowerCase().slice(0, 4) || '文件';
+  return (
+    <div
+      className="flex shrink-0 items-center justify-center rounded-[10px] bg-accent-soft font-semibold uppercase tracking-wide text-accent"
+      style={{ width: size, height: size, fontSize: size >= 34 ? 10 : 9 }}
+    >
+      {ext}
+    </div>
+  );
+}
+
+export function Label({ children, hint, htmlFor }) {
+  return (
+    <label htmlFor={htmlFor} className="mb-1.5 block text-[13px] font-medium text-[var(--muted)]">
+      {children}
+      {hint ? <span className="muted ml-1.5 font-normal">{hint}</span> : null}
+    </label>
+  );
+}
