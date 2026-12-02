@@ -12,7 +12,7 @@
 ![平台](https://img.shields.io/badge/平台-Windows%2010%20%2F%2011-3071e1?style=flat-square)
 ![安装包](https://img.shields.io/badge/安装包-%3C2MB-8a63d2?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-2-f29a3a?style=flat-square)
-![版本](https://img.shields.io/badge/版本-1.5.0-3071e1?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.5.1-3071e1?style=flat-square)
 
 <img src="docs/screenshots/hero.png" alt="妙传界面预览" />
 

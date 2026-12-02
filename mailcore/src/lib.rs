@@ -5,7 +5,8 @@ use base64::Engine;
 use lettre::message::header::{Header, HeaderName, HeaderValue};
 use lettre::message::{Body, Mailbox, MultiPart, SinglePart};
 use lettre::transport::smtp::authentication::{Credentials, Mechanism};
-use lettre::transport::smtp::client::{Tls, TlsParameters};
+use lettre::transport::smtp::client::{Tls, TlsParameters, TlsVersion};
+use lettre::transport::smtp::extension::ClientId;
 use lettre::{Message, SmtpTransport, Transport};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -126,6 +127,8 @@ fn transport(cfg: &Config) -> Result<SmtpTransport, String> {
     let tls_params = TlsParameters::builder(host.to_string())
         .dangerous_accept_invalid_certs(cfg.ignore_cert_errors)
         .dangerous_accept_invalid_hostnames(cfg.ignore_cert_errors)
+        // 内网老邮件服务器常常只支持 TLS 1.0/1.1，lettre 默认要求 1.2 会被对方直接断开
+        .set_min_tls_version(TlsVersion::Tlsv10)
         .build()
         .map_err(|e| format!("TLS 初始化失败：{}", e))?;
     let tls = match cfg.security.as_str() {
@@ -136,6 +139,7 @@ fn transport(cfg: &Config) -> Result<SmtpTransport, String> {
     let mut b = SmtpTransport::builder_dangerous(host)
         .port(if cfg.smtp_port == 0 { 25 } else { cfg.smtp_port })
         .tls(tls)
+        .hello_name(hello_name())
         .timeout(Some(Duration::from_secs(cfg.timeout_seconds.clamp(10, 3600))));
     if !cfg.user_name.trim().is_empty() {
         b = b
@@ -143,6 +147,40 @@ fn transport(cfg: &Config) -> Result<SmtpTransport, String> {
             .authentication(vec![Mechanism::Login, Mechanism::Plain]);
     }
     Ok(b.build())
+}
+
+/// EHLO 里用的本机名：中文或带特殊字符的计算机名会让部分服务器直接断开，换成安全的写法
+fn hello_name() -> ClientId {
+    let name = std::env::var("COMPUTERNAME")
+        .or_else(|_| std::env::var("HOSTNAME"))
+        .unwrap_or_default();
+    let ok = !name.is_empty()
+        && name.len() <= 63
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        && !name.starts_with('-');
+    ClientId::Domain(if ok { name } else { "localhost".into() })
+}
+
+fn is_reset(low: &str) -> bool {
+    low.contains("10054") || low.contains("10053") || low.contains("connection reset")
+        || low.contains("forcibly closed") || low.contains("强迫关闭") || low.contains("中止了一个已建立的连接")
+        || low.contains("broken pipe") || low.contains("unexpected eof") || low.contains("connection aborted")
+}
+
+/// 把 lettre 的英文错误翻成好懂的中文
+pub fn explain_with(e: &lettre::transport::smtp::Error, cfg: &Config) -> String {
+    let low = format!("{:?} {}", e, e).to_lowercase();
+    if is_reset(&low) {
+        let port = if cfg.smtp_port == 0 { 25 } else { cfg.smtp_port };
+        let hint = match (port, cfg.security.as_str()) {
+            (465, s) if s != "ssl" => "465 端口一般要选“SSL”".to_string(),
+            (587, s) if s == "ssl" => "587 端口一般要选“STARTTLS”".to_string(),
+            (25, s) if s == "ssl" => "25 端口一般选“无加密”或“STARTTLS”".to_string(),
+            _ => "请检查端口和加密方式是否匹配（465 配 SSL，587/25 配 STARTTLS 或无加密）".to_string(),
+        };
+        return format!("连接被服务器断开：{}。设置里点“测试连接”能自动找出能用的组合；如果测试连接是通的，可能是附件太大被拒", hint);
+    }
+    explain(e)
 }
 
 /// 把 lettre 的英文错误翻成好懂的中文
@@ -155,7 +193,7 @@ pub fn explain(e: &lettre::transport::smtp::Error) -> String {
     if low.contains("connection refused") || low.contains("10061") {
         return "连接被拒绝：请检查服务器地址和端口".into();
     }
-    if e.is_timeout() || low.contains("timed out") || low.contains("10060") {
+    if e.is_timeout() || low.contains("timed out") || low.contains("10060") || low.contains("os error 11)") || low.contains("temporarily unavailable") || low.contains("10035") {
         return "连接超时：请检查服务器地址、端口、加密方式，以及是否连上了内网/VPN".into();
     }
     if low.contains("failed to lookup") || low.contains("no such host") || low.contains("11001") || low.contains("name or service not known") {
@@ -176,13 +214,43 @@ pub fn explain(e: &lettre::transport::smtp::Error) -> String {
     raw
 }
 
+fn try_conn(cfg: &Config) -> Option<Result<bool, lettre::transport::smtp::Error>> {
+    Some(transport(cfg).ok()?.test_connection())
+}
+
+fn security_name(s: &str) -> &'static str {
+    match s { "ssl" => "SSL", "starttls" => "STARTTLS", _ => "无加密" }
+}
+
 pub fn test(cfg: &Config) -> Result<(), String> {
-    let t = transport(cfg)?;
-    match t.test_connection() {
-        Ok(true) => Ok(()),
-        Ok(false) => Err("连接失败：服务器没有响应".into()),
-        Err(e) => Err(explain(&e)),
+    let e = match transport(cfg)?.test_connection() {
+        Ok(true) => return Ok(()),
+        Ok(false) => return Err("连接失败：服务器没有响应".into()),
+        Err(e) => e,
+    };
+    let low = format!("{:?} {}", e, e).to_lowercase();
+    // 被断开 / 握手失败时，自动换几种常见组合试一下，告诉用户哪种能用
+    let stalled = low.contains("os error 11)") || low.contains("temporarily unavailable") || low.contains("10060") || low.contains("10035") || low.contains("timed out");
+    if is_reset(&low) || e.is_tls() || low.contains("wrong version") || low.contains("handshake") || stalled {
+        let port = if cfg.smtp_port == 0 { 25 } else { cfg.smtp_port };
+        let mut combos: Vec<(u16, &str)> = ["ssl", "starttls", "none"].iter()
+            .filter(|s| **s != cfg.security.as_str()).map(|s| (port, *s)).collect();
+        // 超时多半是服务器根本连不上，只换加密方式试，别把其它端口挨个等一遍
+        for c in [(465, "ssl"), (587, "starttls"), (25, "starttls"), (25, "none")] {
+            if stalled { break; }
+            if !combos.contains(&c) && !(c.0 == port && c.1 == cfg.security.as_str()) { combos.push(c); }
+        }
+        for (p, sec) in combos {
+            let mut c2 = cfg.clone();
+            c2.smtp_port = p;
+            c2.security = sec.to_string();
+            c2.timeout_seconds = 10;
+            if matches!(try_conn(&c2), Some(Ok(true))) {
+                return Err(format!("当前设置连不上，但试出“端口 {} + {}”可以连通，请改成这个再保存", p, security_name(sec)));
+            }
+        }
     }
+    Err(explain_with(&e, cfg))
 }
 
 pub struct SendResult {
@@ -202,7 +270,7 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
     let mut builder = Message::builder()
         .from(mailbox(&cfg.from_name, &cfg.from_address)?)
         .subject(subject)
-        .user_agent("MiaoSend 1.5".into());
+        .user_agent("MiaoSend 1.5.1".into());
     for r in recipients {
         builder = builder.to(mailbox(&r.name, &r.address)?);
     }
@@ -220,7 +288,7 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
     }
     let msg = builder.multipart(mp).map_err(|e| format!("生成邮件失败：{}", e))?;
     let t = transport(cfg)?;
-    let resp = t.send(&msg).map_err(|e| explain(&e))?;
+    let resp = t.send(&msg).map_err(|e| explain_with(&e, cfg))?;
     Ok(SendResult { message_id: resp.message().collect::<Vec<_>>().join(" ") })
 }
 
