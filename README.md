@@ -49,8 +49,8 @@
 
 到 [Releases](../../releases) 下载最新版本：
 
-- **`妙传_x.y.z_安装版.exe`**（推荐）：双击安装，不需要管理员权限；缺少 WebView2 运行库时会自动补装。
-- **`妙传_x.y.z_绿色版.zip`**：解压即用，`MiaoSend.exe` 和 `WebView2Loader.dll` 要放在同一个文件夹。需要系统自带 WebView2（Win11 和更新过的 Win10 都有）。
+- **`MiaoSend_x.y.z_x64-setup.exe`** 安装版（推荐）：双击安装，不需要管理员权限；缺少 WebView2 运行库时会自动补装。
+- **`MiaoSend_x.y.z_x64-portable.zip`** 绿色版：解压即用，`MiaoSend.exe` 和 `WebView2Loader.dll` 要放在同一个文件夹。需要系统自带 WebView2（Win11 和更新过的 Win10 都有）。
 
 ## 🚀 使用
 
