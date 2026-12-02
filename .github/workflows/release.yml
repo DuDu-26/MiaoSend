@@ -4,16 +4,44 @@ name: Release
 #   MiaoSend_<版本>_x64-setup.exe          安装版（小，联网自动补装 WebView2）
 #   MiaoSend_<版本>_x64-offline-setup.exe  内网离线版（内置 WebView2 安装器，不需要联网）
 #   MiaoSend_<版本>_x64-portable.zip       绿色版（需要系统已有 WebView2）
+#
+# 触发方式：推送到 main 时读取 src-tauri/tauri.conf.json 里的版本号，
+# 如果这个版本还没有对应的 v<版本> 标签，就自动构建并发布（同时创建标签）。
 on:
   push:
-    tags: ['v*']
+    branches: [main]
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          ver=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$ver" >/dev/null; then
+            echo "v$ver 已发布过，跳过"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "发现新版本 v$ver，开始发布"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   windows:
+    needs: check
+    if: needs.check.outputs.release == 'true'
     runs-on: windows-latest
+    env:
+      VER: ${{ needs.check.outputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,7 +62,7 @@ jobs:
       - name: Collect
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}".TrimStart('v')
+          $ver = $env:VER
           New-Item -ItemType Directory -Force out, portable/MiaoSend | Out-Null
           $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
           Copy-Item $setup.FullName "out/MiaoSend_${ver}_x64-setup.exe"
@@ -52,7 +80,7 @@ jobs:
       - name: Collect offline
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}".TrimStart('v')
+          $ver = $env:VER
           $setup = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
           Copy-Item $setup.FullName "out/MiaoSend_${ver}_x64-offline-setup.exe"
           Get-ChildItem out
@@ -60,7 +88,9 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          name: 妙传 ${{ github.ref_name }}
+          tag_name: v${{ env.VER }}
+          target_commitish: ${{ github.sha }}
+          name: 妙传 v${{ env.VER }}
           generate_release_notes: true
           body: |
             | 下载 | 说明 |

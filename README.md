@@ -121,15 +121,9 @@ cargo run -p mailcore --example smoke -- ./某个文件.pdf
 
 ## 🚢 发布新版本
 
-1. 把 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号改成新版本
-2. 提交后打标签并推送：
+把 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号改成新版本，提交并推送到 `main` 即可。
 
-```bash
-git tag v1.5.0
-git push origin v1.5.0
-```
-
-GitHub Actions 会在 Windows 上自动构建，并把安装版和绿色版发布到 [Releases](../../releases)。
+GitHub Actions 发现 `tauri.conf.json` 里的版本还没有对应的 `v<版本>` 标签时，会自动在 Windows 上构建，打上标签，并把安装版、内网离线版、绿色版发布到 [Releases](../../releases)。
 
 ## 🗺️ 计划
 
