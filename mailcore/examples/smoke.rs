@@ -9,8 +9,10 @@ fn env(k: &str, d: &str) -> String {
 
 fn main() {
     let files: Vec<FileInfo> = std::env::args().skip(1).filter_map(|p| file_info(&p)).collect();
-    if files.is_empty() {
-        eprintln!("请在参数里给出至少一个文件");
+    // 不给文件时测试只发文字（SMOKE_TEXT）
+    let text = std::env::var("SMOKE_TEXT").unwrap_or_default();
+    if files.is_empty() && text.is_empty() {
+        eprintln!("请在参数里给出文件，或设置 SMOKE_TEXT 只发文字");
         std::process::exit(2);
     }
     let cfg = Config {
@@ -26,6 +28,6 @@ fn main() {
     };
     let to = vec![Recipient { name: String::new(), address: env("SMOKE_TO", "receiver@example.com"), checked: true }];
     println!("测试连接：{:?}", test(&cfg));
-    let r = send(&cfg, &files, &to, &render(&cfg.subject_template, &files), &render(&cfg.body_template, &files));
+    let r = send(&cfg, &files, &to, &if files.is_empty() { "文字测试".to_string() } else { render(&cfg.subject_template, &files) }, &if text.is_empty() { render(&cfg.body_template, &files) } else { text.clone() });
     println!("发送结果：{:?}", r.map(|r| r.message_id));
 }

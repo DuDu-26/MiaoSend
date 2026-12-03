@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Inbox, Trash2, XCircle } from 'lucide-react';
-import { Dialog, FileBadge } from './ui.jsx';
-import { formatSize, timeAgo } from '../util.js';
+import { Dialog, FileBadge, TextBadge } from './ui.jsx';
+import { formatSize, historyTitle, timeAgo } from '../util.js';
 
 export default function HistoryDialog({ open, onOpenChange, history, onClear }) {
   const [confirm, setConfirm] = useState(false);
@@ -32,15 +32,15 @@ export default function HistoryDialog({ open, onOpenChange, history, onClear }) 
         <div className="space-y-2">
           {history.map((h, i) => (
             <div key={i} className="flex items-start gap-3 rounded-[12px] bg-[var(--panel-2)] px-3.5 py-3">
-              <FileBadge name={h.files[0]?.name || ''} />
+              {h.files?.length ? <FileBadge name={h.files[0].name} /> : <TextBadge />}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1 truncate text-[14px] font-medium">{h.files.map((f) => f.name).join('、')}</div>
+                  <div className="min-w-0 flex-1 truncate text-[14px] font-medium">{historyTitle(h)}</div>
                   <div className="muted shrink-0 text-[12px]">{timeAgo(h.time)}</div>
                   {h.ok ? <CheckCircle2 size={16} className="shrink-0 text-accent" /> : <XCircle size={16} className="shrink-0 text-red-500" />}
                 </div>
                 <div className="muted mt-0.5 text-[13px]">
-                  {h.files.length} 个文件 · {formatSize(h.files.reduce((s, f) => s + (f.size || 0), 0))} · 发给 {h.to.join('、')}
+                  {h.files.length ? `${h.text ? '文字 + ' : ''}${h.files.length} 个文件 · ${formatSize(h.files.reduce((s, f) => s + (f.size || 0), 0))}` : '文字'} · 发给 {h.to.join('、')}
                 </div>
                 {h.error ? <div className="mt-1 text-[13px] text-red-500">{h.error}</div> : null}
               </div>

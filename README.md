@@ -12,7 +12,7 @@
 ![平台](https://img.shields.io/badge/平台-Windows%2010%20%2F%2011-3071e1?style=flat-square)
 ![安装包](https://img.shields.io/badge/安装包-%3C2MB-8a63d2?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-2-f29a3a?style=flat-square)
-![版本](https://img.shields.io/badge/版本-1.6.1-3071e1?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.7.0-3071e1?style=flat-square)
 
 <img src="docs/screenshots/hero.png" alt="妙传界面预览" />
 
@@ -22,7 +22,8 @@
 
 | | |
 |---|---|
-| 🐾 **拖入即发** | 拖入文件或点击选择，立即发给勾选的收件人；也可以关掉「拖入即发」，先改主题和正文再发送 |
+| 🐾 **拖入即发** | 拖入文件或点击选择，立即发给勾选的收件人；框里写了文字会作为正文一起发出 |
+| 💬 **直接发文字** | 文字和文件在同一个输入框里，只写文字也能发，Ctrl+Enter 发送 |
 | 🖱️ **右键直达** | 一键加入 Windows 右键「发送到」菜单，选中文件 → 发送到 → 妙传，不用打开软件 |
 | 👥 **多个预设收件人** | 常用地址存起来，主界面点一下就能切换这次发给谁 |
 | 📝 **主题 / 正文模板** | 支持 `{文件名}` `{文件数}` `{总大小}` `{日期}` `{时间}` `{计算机}` `{用户}` 自动替换 |
@@ -38,7 +39,7 @@
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/main-light.png" width="360" /><br/><sub>主界面</sub></td>
-    <td align="center"><img src="docs/screenshots/sent.png" width="360" /><br/><sub>发送成功</sub></td>
+    <td align="center"><img src="docs/screenshots/sent.png" width="360" /><br/><sub>发送文字</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="docs/screenshots/settings.png" width="360" /><br/><sub>邮件服务器设置</sub></td>

@@ -29,6 +29,7 @@ export function installMockApi() {
   const now = Date.now();
   const history = [
     { time: new Date(now - 6e5).toISOString(), ok: true, files: [{ name: '2026年度预算表.xlsx', size: 482133 }], to: ['files@intra.company.local'], subject: '文件：2026年度预算表.xlsx' },
+    { time: new Date(now - 18e5).toISOString(), ok: true, files: [], text: '下午三点的会改到 302 会议室，麻烦大家提前看一下资料。', to: ['lisi@intra.company.local'], subject: '下午三点的会改到 302 会议室，麻烦大家提前看一下资料。' },
     { time: new Date(now - 36e5).toISOString(), ok: true, files: [{ name: '会议纪要.docx', size: 81233 }, { name: '现场照片.jpg', size: 3311223 }], to: ['files@intra.company.local', 'lisi@intra.company.local'], subject: '文件：会议纪要.docx、现场照片.jpg' },
     { time: new Date(now - 864e5).toISOString(), ok: false, error: '连接超时：请检查服务器地址、端口、加密方式，以及是否连上了内网/VPN', files: [{ name: '设计图纸.pdf', size: 9120000 }], to: ['files@intra.company.local'], subject: '文件：设计图纸.pdf' },
   ];

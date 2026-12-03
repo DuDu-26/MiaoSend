@@ -129,6 +129,9 @@ struct SendPayload {
     recipients: Vec<Recipient>,
     subject: String,
     body: String,
+    /// 用户自己输入的文字（记录里显示用）
+    #[serde(default)]
+    text: String,
 }
 
 #[tauri::command]
@@ -141,6 +144,10 @@ async fn mail_send(app: AppHandle, payload: SendPayload) -> Value {
         "to": payload.recipients.iter().map(|r| r.address.clone()).collect::<Vec<_>>(),
         "subject": payload.subject,
     });
+    let text = payload.text.trim();
+    if !text.is_empty() {
+        entry["text"] = json!(text.chars().take(200).collect::<String>());
+    }
     let r = tauri::async_runtime::spawn_blocking(move || {
         mailcore::send(&cfg, &payload.files, &payload.recipients, &payload.subject, &payload.body)
     })

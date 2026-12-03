@@ -7,7 +7,7 @@ import { formatSize } from '../util.js';
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
 /** 自动长高的文本框 */
-function AutoText({ value, onChange, placeholder, minRows = 3, maxHeight = 220, disabled, className = '' }) {
+function AutoText({ value, onChange, onSubmit, placeholder, minRows = 3, maxHeight = 220, disabled, className = '' }) {
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -22,6 +22,7 @@ function AutoText({ value, onChange, placeholder, minRows = 3, maxHeight = 220, 
       value={value}
       disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSubmit?.(); } }}
       placeholder={placeholder}
       className={`block w-full resize-none bg-transparent text-[15px] leading-[1.7] outline-none placeholder:text-[var(--muted)] placeholder:opacity-70 ${className}`}
     />
@@ -118,56 +119,11 @@ function DragLayer({ dragging, label }) {
   );
 }
 
-/**
- * 文字 + 文件 一体输入框
- * variant "a"：像聊天输入框，上面写字、下面放文件，底部一行工具条
- * variant "b"：上半部分是拖放区（文件放进来就排在里面），下半部分写字
- */
-export default function Composer({ variant = 'a', text, onText, files, onRemove, onPick, dragging, dragLabel, phase, sendingNames }) {
+/** 文字 + 文件 一体输入框：上面写字、下面放文件，底部一行工具条。Ctrl+Enter 发送 */
+export default function Composer({ text, onText, onSubmit, files, onRemove, onPick, dragging, dragLabel, phase, sendingNames }) {
   const busy = phase !== 'idle';
   const empty = !text && !files.length;
 
-  if (variant === 'b') {
-    return (
-      <motion.div
-        animate={{ scale: dragging ? 1.012 : 1 }}
-        transition={spring}
-        className={`drop ${dragging ? 'is-over' : ''} relative shrink-0 overflow-hidden rounded-[22px] transition-[background,border-color,box-shadow] duration-200`}
-      >
-        <div aria-hidden className="drop-glow pointer-events-none absolute inset-0" />
-        {/* 上：文件区 */}
-        <button type="button" onClick={onPick} disabled={busy} className="relative block w-full text-left">
-          {files.length === 0 ? (
-            <div className="flex h-[128px] flex-col items-center justify-center">
-              <div className="mb-2.5 flex size-[48px] items-center justify-center rounded-[15px] bg-accent-soft text-accent">
-                <CloudUpload size={25} strokeWidth={1.7} />
-              </div>
-              <div className="text-[15px] font-semibold">拖入文件<span className="muted ml-1.5 text-[13px] font-normal">或点击选择</span></div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2 p-3.5">
-              <AnimatePresence initial={false}>
-                {files.map((f) => <FileChip key={f.path} f={f} onRemove={onRemove} disabled={busy} />)}
-              </AnimatePresence>
-              <div className="muted flex h-[46px] items-center gap-1.5 rounded-[12px] border border-dashed border-[var(--line-strong)] px-3.5 text-[13px] hover:border-[var(--accent)] hover:text-accent">
-                <Paperclip size={15} /> 继续添加
-              </div>
-            </div>
-          )}
-        </button>
-        {/* 下：文字区 */}
-        <div className="relative mx-3.5 border-t border-dashed border-[var(--accent-line)]" />
-        <div className="relative px-4 pb-3 pt-2.5">
-          <AutoText value={text} onChange={onText} disabled={busy} minRows={2} placeholder="也可以直接写点文字…" />
-          {text && <div className="muted mt-1 text-right text-[12px] tabular-nums">{text.length} 字</div>}
-        </div>
-        <DragLayer dragging={dragging} label={dragLabel} />
-        <StatusLayer phase={phase} names={sendingNames} />
-      </motion.div>
-    );
-  }
-
-  // variant a
   return (
     <motion.div
       animate={{ scale: dragging ? 1.012 : 1 }}
@@ -176,7 +132,7 @@ export default function Composer({ variant = 'a', text, onText, files, onRemove,
     >
       {empty && <div aria-hidden className="drop-glow pointer-events-none absolute inset-0" />}
       <div className="relative px-5 pt-4">
-        <AutoText value={text} onChange={onText} disabled={busy} minRows={files.length ? 2 : 4} placeholder="写点文字，或把文件拖进来…" />
+        <AutoText value={text} onChange={onText} onSubmit={onSubmit} disabled={busy} minRows={files.length ? 2 : 4} placeholder="写点文字，或把文件拖进来…" />
       </div>
       <AnimatePresence initial={false}>
         {files.length > 0 && (

@@ -267,15 +267,22 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
     if recipients.is_empty() {
         return Err("请至少选择一个收件人".into());
     }
-    if files.is_empty() {
-        return Err("请先添加文件".into());
+    if files.is_empty() && body.trim().is_empty() {
+        return Err("请先添加文件或写点文字".into());
     }
     let mut builder = Message::builder()
         .from(mailbox(&cfg.from_name, &cfg.from_address)?)
         .subject(subject)
-        .user_agent("MiaoSend 1.6".into());
+        .user_agent("MiaoSend 1.7".into());
     for r in recipients {
         builder = builder.to(mailbox(&r.name, &r.address)?);
+    }
+    // 只发文字：普通纯文本邮件，不带附件结构
+    if files.is_empty() {
+        let msg = builder.singlepart(SinglePart::plain(body.to_string())).map_err(|e| format!("生成邮件失败：{}", e))?;
+        let t = transport(cfg)?;
+        let resp = t.send(&msg).map_err(|e| explain_with(&e, cfg))?;
+        return Ok(SendResult { message_id: resp.message().collect::<Vec<_>>().join(" ") });
     }
     let mut mp = MultiPart::mixed().singlepart(SinglePart::plain(body.to_string()));
     for f in files {

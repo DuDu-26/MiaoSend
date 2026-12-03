@@ -1,7 +1,7 @@
 import { extColor } from '../util.js';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { X } from 'lucide-react';
+import { MessageSquareText, X } from 'lucide-react';
 
 export function Switch({ checked, onCheckedChange, id }) {
   return (
@@ -44,6 +44,15 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+export function TextBadge({ size = 36 }) {
+  return (
+    <div className="flex shrink-0 items-center justify-center rounded-[10px] bg-accent text-white"
+      style={{ width: size, height: size, boxShadow: 'inset 0 -2px 0 rgb(0 0 0 / .12)' }}>
+      <MessageSquareText size={size * 0.5} strokeWidth={2} />
+    </div>
   );
 }
 

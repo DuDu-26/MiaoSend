@@ -2,27 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
-  Check, CheckCircle2, XCircle, ChevronDown, CloudUpload, History, Plus, Send, Settings, Trash2, X, AlertTriangle, Loader2,
+  Check, CheckCircle2, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2,
 } from 'lucide-react';
-import { FileBadge, Switch } from './components/ui.jsx';
+import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
-import { applyMode, applyTheme, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
+import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
-const uiVariant = PREVIEW.get('ui') === 'b' ? 'b' : 'a';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
 export default function App() {
   const [cfg, setCfg] = useState(null);
   const [files, setFiles] = useState([]);
-  const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('');
   const [text, setText] = useState(PREVIEW.get('text') || '');
-  const [composeOpen, setComposeOpen] = useState(false);
   const [phase, setPhase] = useState('idle'); // idle | sending | done
   const [sendingNames, setSendingNames] = useState([]);
   const [dragging, setDragging] = useState(PREVIEW.get('drag') === '1');
@@ -34,10 +30,23 @@ export default function App() {
   const launched = useRef(false);
   const cfgRef = useRef(null);
   cfgRef.current = cfg;
+  const textRef = useRef('');
+  textRef.current = text;
   const dragDepth = useRef(0);
 
   // ---------- 发送 ----------
-  const doSend = useCallback(async (list, subj, text, fromMenu) => {
+  // 生成主题和正文：写了文字就用文字当正文；只发文字时主题取第一行
+  const compose = async (c, list, typed) => {
+    const t = typed.trim();
+    const firstLine = t.split(/\r?\n/).find((l) => l.trim())?.trim() || '';
+    const subj = list.length
+      ? await window.api.render(c.subjectTemplate, list)
+      : firstLine.length > 30 ? firstLine.slice(0, 30) + '…' : firstLine;
+    const body = t || await window.api.render(c.bodyTemplate, list);
+    return [subj, body];
+  };
+
+  const doSend = useCallback(async (list, typed, fromMenu) => {
     const c = cfgRef.current;
     const recipients = c.recipients.filter((r) => r.checked);
     if (!isReady(c)) {
@@ -45,13 +54,16 @@ export default function App() {
       openSettings(!c.smtpHost || !c.fromAddress ? 'server' : 'recipients');
       return false;
     }
+    if (!list.length && !typed.trim()) return false;
     setPhase('sending');
-    setSendingNames(list.map((f) => f.name));
-    const res = await window.api.send({ files: list, recipients, subject: subj, body: text });
+    setSendingNames(list.length ? list.map((f) => f.name) : [typed.trim().slice(0, 40)]);
+    const [subject, body] = await compose(c, list, typed);
+    const res = await window.api.send({ files: list, recipients, subject, body, text: typed.trim() });
     if (res.history) setHistory(res.history);
     if (res.ok) {
       setPhase('done');
-      toast.success(`已发送 ${list.length} 个文件`, {
+      const what = [typed.trim() && '文字', list.length && `${list.length} 个文件`].filter(Boolean).join('和');
+      toast.success(`已发送${what}`, {
         description: '发给 ' + recipients.map(recipientLabel).join('、') + (res.rejected?.length ? `（被拒：${res.rejected.join('，')}）` : ''),
       });
       setTimeout(() => setPhase((p) => (p === 'done' ? 'idle' : p)), 1800);
@@ -70,10 +82,11 @@ export default function App() {
     if (!valid.length) return;
     const c = cfgRef.current;
     if (c.autoSend && isReady(c)) {
-      const subj = await window.api.render(c.subjectTemplate, valid);
-      const text = await window.api.render(c.bodyTemplate, valid);
-      const ok = await doSend(valid, subj, text, fromMenu);
+      // 框里已经写了文字的话，和文件一起发
+      const typed = fromMenu ? '' : textRef.current;
+      const ok = await doSend(valid, typed, fromMenu);
       if (!ok) mergeFiles(valid); // 失败时留在列表里，方便重试
+      else if (typed) setText('');
       return;
     }
     mergeFiles(valid);
@@ -85,17 +98,6 @@ export default function App() {
       return [...prev, ...list.filter((f) => !seen.has(f.path.toLowerCase()))];
     });
   }
-
-  // 文件变化时按模板生成主题和正文
-  useEffect(() => {
-    if (!cfg) return;
-    if (!files.length) { setSubject(''); setBody(''); return; }
-    let alive = true;
-    Promise.all([window.api.render(cfg.subjectTemplate, files), window.api.render(cfg.bodyTemplate, files)]).then(([s, b]) => {
-      if (alive) { setSubject(s); setBody(b); }
-    });
-    return () => { alive = false; };
-  }, [files, cfg?.subjectTemplate, cfg?.bodyTemplate]);
 
   // ---------- 初始化 ----------
   useEffect(() => {
@@ -161,6 +163,11 @@ export default function App() {
     if (!paths.length) return;
     addFiles(await window.api.fileInfo(paths));
   };
+  const sendNow = async () => {
+    if (phaseRef.current === 'sending') return;
+    const list = files, typed = textRef.current;
+    if (await doSend(list, typed, false)) { setFiles([]); setText(''); }
+  };
   const pick = async () => { if (phase !== 'sending') addFiles(await window.api.pickFiles()); };
 
   // 第一次点关闭时询问：缩到托盘还是退出
@@ -209,9 +216,9 @@ export default function App() {
       <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-1">
         {/* 文字 + 文件 一体输入框 */}
         <Composer
-          variant={uiVariant}
           text={text}
           onText={setText}
+          onSubmit={() => sendNow()}
           files={files}
           onRemove={(f) => setFiles((p) => p.filter((x) => x.path !== f.path))}
           onPick={pick}
@@ -261,9 +268,9 @@ export default function App() {
             <div className="panel overflow-hidden rounded-[16px]">
               {history.slice(0, 4).map((h, i) => (
                 <div key={h.time + i} className="hairline flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
-                  <FileBadge name={h.files[0]?.name || ''} />
+                  {h.files?.length ? <FileBadge name={h.files[0].name} /> : <TextBadge />}
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px]">{h.files.map((f) => f.name).join('、')}</div>
+                    <div className="truncate text-[14px]">{historyTitle(h)}</div>
                     <div className={`mt-0.5 truncate text-[13px] ${h.ok ? 'muted' : 'text-red-500'}`} title={h.ok ? h.to.join('、') : h.error}>{h.ok ? '已发给 ' + h.to.join('、') : h.error}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
@@ -297,7 +304,8 @@ export default function App() {
         <button
           className="btn btn-primary h-10 min-w-[120px] rounded-[12px]"
           disabled={sending || (!files.length && !text.trim())}
-          onClick={async () => { const list = files; if (await doSend(list, subject, body, false)) setFiles([]); }}
+          onClick={() => sendNow()}
+          title="Ctrl+Enter 也可以发送"
         >
           {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
           {sending ? '发送中' : '发送'}

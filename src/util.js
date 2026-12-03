@@ -41,6 +41,11 @@ export function themeHex(id) {
   if (isCustomColor(id)) return id;
   return (THEMES.find((x) => x.id === id) || THEMES[0]).color;
 }
+/** 发送记录的标题：有文件显示文件名，只发了文字就显示文字开头 */
+export function historyTitle(h) {
+  return h.files?.length ? h.files.map((f) => f.name).join('、') : (h.text || h.subject || '文字').replace(/\s+/g, ' ');
+}
+
 export function applyMode(mode) {
   const m = mode === 'light' || mode === 'dark' ? mode : null;
   if (m) document.documentElement.dataset.mode = m;
