@@ -156,6 +156,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
+          pattern: '{windows,linux}'
           merge-multiple: true
 
       - name: Publish release
