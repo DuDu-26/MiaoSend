@@ -1,0 +1,30 @@
+# 麒麟 / Linux 版外壳。银河麒麟 V10 只有 webkit2gtk-4.0，Tauri 2 需要 4.1，所以 Linux 版用 Tauri 1。
+# 界面（../src）和发信核心（../mailcore）与 Windows 版共用。需在 Ubuntu 20.04（glibc 2.31）环境里构建。
+[package]
+name = "miaosend"
+version = "1.8.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "1.5", features = [] }
+
+[dependencies]
+mailcore = { path = "../mailcore" }
+tauri = { version = "1.8", features = ["system-tray", "dialog-open", "devtools"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+base64 = "0.22"
+aes-gcm = "0.10"
+getrandom = "0.2"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

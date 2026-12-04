@@ -12,7 +12,7 @@
 ![平台](https://img.shields.io/badge/平台-Windows%2010%20%2F%2011-3071e1?style=flat-square)
 ![安装包](https://img.shields.io/badge/安装包-%3C2MB-8a63d2?style=flat-square)
 ![Tauri](https://img.shields.io/badge/Tauri-2-f29a3a?style=flat-square)
-![版本](https://img.shields.io/badge/版本-1.7.0-3071e1?style=flat-square)
+![版本](https://img.shields.io/badge/版本-1.8.0-3071e1?style=flat-square)
 
 <img src="docs/screenshots/hero.png" alt="妙传界面预览" />
 
@@ -55,6 +55,13 @@
 - **`MiaoSend_x.y.z_x64-offline-setup.exe`** 内网离线版：内置 WebView2 运行库，**不能上外网的电脑用这个**（体积约 180MB）。
 - **`MiaoSend_x.y.z_x64-portable.zip`** 绿色版：解压即用，`MiaoSend.exe` 和 `WebView2Loader.dll` 要放在同一个文件夹。需要系统自带 WebView2（Win11 和更新过的 Win10 都有）。
 
+**银河麒麟 / Linux（x86_64，如海光、兆芯、Intel、AMD）**：
+
+- **`MiaoSend_x.y.z_kylin_amd64.deb`** 安装包：`sudo dpkg -i MiaoSend_x.y.z_kylin_amd64.deb`，不需要联网。用系统自带的 webkit2gtk-4.0，银河麒麟 V10 SP1 已经装好了。
+- **`MiaoSend_x.y.z_kylin_x86_64_portable.tar.gz`** 绿色版：解压后运行 `./install.sh`，只对当前用户生效，不需要管理员权限。
+
+> 麒麟上没有右键「发送到」，装好后在文件上右键 → **打开方式** → 妙传 即可发送。
+
 ## 🚀 使用
 
 1. **第一次打开**会进入设置，填写：
@@ -65,22 +72,23 @@
 3. 以后**把文件拖进窗口**，就会直接发出去。
 4. 想用右键菜单：设置 → 其他 → 添加到右键“发送到”菜单。
 
-> 💡 配置保存在 `%APPDATA%\com.miaosend.app\`。在 exe 同目录放一个空的 `portable.txt`，配置就会改为保存在程序目录下，适合放 U 盘随身带。
+> 💡 配置保存在 `%APPDATA%\com.miaosend.app\`（麒麟 / Linux 上是 `~/.config/com.miaosend.app/`）。在 exe 同目录放一个空的 `portable.txt`，配置就会改为保存在程序目录下，适合放 U 盘随身带。
 
 ## 🛠️ 技术栈
 
 | 层 | 用到的技术 |
 |---|---|
-| 桌面外壳 | [Tauri 2](https://tauri.app)（WebView2），单实例、系统级拖放 |
+| 桌面外壳 | Windows：[Tauri 2](https://tauri.app)（WebView2）；麒麟 / Linux：Tauri 1（webkit2gtk-4.0），单实例、系统级拖放 |
 | 界面 | React 19 · Vite · Tailwind CSS 4 · Radix UI · Lucide 图标 · Motion 动效 · Sonner 提示 |
 | 发送核心 | Rust · [lettre](https://github.com/lettre/lettre)（native-tls / Windows SChannel） |
-| 安全 | Windows DPAPI 加密密码 |
+| 安全 | Windows 用 DPAPI 加密密码；Linux 用本机密钥（权限 600）+ AES-256-GCM |
 
 ```
 MiaoSend/
 ├── src/            界面（React）
 ├── mailcore/       发送核心（Rust，不依赖 Tauri，桌面和安卓共用）
-├── src-tauri/      Tauri 外壳：配置读写、密码加密、右键菜单、单实例
+├── src-tauri/      Windows 外壳（Tauri 2）：配置读写、密码加密、右键菜单、单实例、托盘
+├── src-tauri-linux/ 麒麟 / Linux 外壳（Tauri 1）：同样的命令，打 .deb 和绿色版
 └── docs/           图标和截图
 ```
 
@@ -107,6 +115,16 @@ npx tauri build --target x86_64-pc-windows-gnu
 # 产物：target/x86_64-pc-windows-gnu/release/bundle/nsis/妙传_x.y.z_x64-setup.exe
 ```
 
+**麒麟 / Linux 版**（要在 Ubuntu 20.04 环境里构建，才能兼容麒麟 V10 的 glibc 2.31 和 webkit2gtk-4.0）：
+
+```bash
+sudo apt install build-essential pkg-config libwebkit2gtk-4.0-dev libgtk-3-dev libappindicator3-dev librsvg2-dev libssl-dev
+npm run build                     # 先生成界面 dist/
+cd src-tauri-linux
+cargo build --release --features custom-protocol
+./package.sh                      # 产物在 src-tauri-linux/target/dist/
+```
+
 **只预览界面**（浏览器里，使用模拟数据）：
 
 ```bash
@@ -125,7 +143,7 @@ cargo run -p mailcore --example smoke -- ./某个文件.pdf
 
 把 `package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml` 里的版本号改成新版本，提交并推送到 `main` 即可。
 
-GitHub Actions 发现 `tauri.conf.json` 里的版本还没有对应的 `v<版本>` 标签时，会自动在 Windows 上构建，打上标签，并把安装版、内网离线版、绿色版发布到 [Releases](../../releases)。
+GitHub Actions 发现 `tauri.conf.json` 里的版本还没有对应的 `v<版本>` 标签时，会自动在 Windows 和 Ubuntu 20.04 上构建，打上标签，并把 Windows 的安装版、内网离线版、绿色版，以及麒麟的 .deb 和绿色版一起发布到 [Releases](../../releases)。
 
 ## 🗺️ 计划
 

@@ -241,9 +241,12 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
 
         <Tabs.Content value="more" className="space-y-2 outline-none">
-          <Row icon={<MousePointerClick size={17} />} title="添加到右键“发送到”菜单">
-            <button className="btn btn-outline h-8" onClick={() => shortcut('sendto')}>添加</button>
-          </Row>
+          {/* 麒麟上没有“发送到”，装好后在文件上右键 → 打开方式 → 妙传 */}
+          {window.api.platform !== 'linux' && (
+            <Row icon={<MousePointerClick size={17} />} title="添加到右键“发送到”菜单">
+              <button className="btn btn-outline h-8" onClick={() => shortcut('sendto')}>添加</button>
+            </Row>
+          )}
           <Row icon={<MonitorUp size={17} />} title="创建桌面快捷方式">
             <button className="btn btn-outline h-8" onClick={() => shortcut('desktop')}>创建</button>
           </Row>

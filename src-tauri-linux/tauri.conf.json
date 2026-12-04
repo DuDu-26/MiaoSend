@@ -1,0 +1,39 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/1.x/tooling/cli/schema.json",
+  "package": { "productName": "miaosend", "version": "../package.json" },
+  "build": {
+    "distDir": "../dist",
+    "devPath": "http://localhost:5173",
+    "beforeBuildCommand": "",
+    "withGlobalTauri": true
+  },
+  "tauri": {
+    "allowlist": { "all": false, "dialog": { "open": true } },
+    "systemTray": { "iconPath": "../src-tauri/icons/128x128.png", "iconAsTemplate": false },
+    "windows": [
+      {
+        "title": "妙传",
+        "width": 560,
+        "height": 760,
+        "minWidth": 460,
+        "minHeight": 600,
+        "fileDropEnabled": true,
+        "visible": false,
+        "center": true
+      }
+    ],
+    "security": { "csp": null },
+    "bundle": {
+      "active": true,
+      "identifier": "com.miaosend.app",
+      "targets": ["deb"],
+      "icon": ["../src-tauri/icons/32x32.png", "../src-tauri/icons/128x128.png", "../src-tauri/icons/128x128@2x.png", "../src-tauri/icons/icon.png"],
+      "shortDescription": "把文件和文字一键发到预设邮箱",
+      "longDescription": "妙传：拖入文件或写点文字，一键发到预设的（内网）邮箱。",
+      "category": "Utility",
+      "deb": {
+        "desktopTemplate": "miaosend.desktop"
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 [workspace]
 members = ["mailcore", "src-tauri"]
+exclude = ["src-tauri-linux"]
 resolver = "2"
 
 [profile.release]

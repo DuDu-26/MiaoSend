@@ -4,6 +4,8 @@ name: Release
 #   MiaoSend_<版本>_x64-setup.exe          安装版（小，联网自动补装 WebView2）
 #   MiaoSend_<版本>_x64-offline-setup.exe  内网离线版（内置 WebView2 安装器，不需要联网）
 #   MiaoSend_<版本>_x64-portable.zip       绿色版（需要系统已有 WebView2）
+#   MiaoSend_<版本>_kylin_amd64.deb        麒麟 / Linux 安装包（Tauri 1 + webkit2gtk-4.0，在 Ubuntu 20.04 里构建以兼容 glibc 2.31）
+#   MiaoSend_<版本>_kylin_x86_64_portable.tar.gz  麒麟 / Linux 绿色版
 #
 # 触发方式：推送到 main 时读取 src-tauri/tauri.conf.json 里的版本号，
 # 如果这个版本还没有对应的 v<版本> 标签，就自动构建并发布（同时创建标签）。
@@ -85,6 +87,77 @@ jobs:
           Copy-Item $setup.FullName "out/MiaoSend_${ver}_x64-offline-setup.exe"
           Get-ChildItem out
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/*
+
+  # 界面在新系统上构建（Vite 8 的原生模块不支持 Ubuntu 20.04），产物交给 linux 任务
+  web:
+    needs: check
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci && npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+  linux:
+    needs: [check, web]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    # 和银河麒麟 V10 SP1 一致：glibc 2.31、webkit2gtk-4.0 2.38
+    container: ubuntu:20.04
+    env:
+      VER: ${{ needs.check.outputs.version }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install build deps
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential pkg-config curl ca-certificates git file \
+            libwebkit2gtk-4.0-dev libgtk-3-dev libappindicator3-dev librsvg2-dev libssl-dev libsoup2.4-dev
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        run: |
+          cd src-tauri-linux
+          cargo build --release --features custom-protocol
+          ./package.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            src-tauri-linux/target/dist/*.deb
+            src-tauri-linux/target/dist/*.tar.gz
+
+  publish:
+    needs: [check, windows, linux]
+    runs-on: ubuntu-latest
+    env:
+      VER: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -98,4 +171,6 @@ jobs:
             | `MiaoSend_<版本>_x64-setup.exe` | 安装版（推荐），不需要管理员权限，联网自动补装 WebView2 |
             | `MiaoSend_<版本>_x64-offline-setup.exe` | **内网离线版**：内置 WebView2，适合不能上外网的电脑 |
             | `MiaoSend_<版本>_x64-portable.zip` | 绿色版，解压即用（需要系统已有 WebView2） |
+            | `MiaoSend_<版本>_kylin_amd64.deb` | **麒麟 / Linux 安装包**（x86_64，如海光、兆芯、Intel/AMD），`sudo dpkg -i` 安装 |
+            | `MiaoSend_<版本>_kylin_x86_64_portable.tar.gz` | 麒麟 / Linux 绿色版，解压后运行 `install.sh`，不需要管理员权限 |
           files: out/*

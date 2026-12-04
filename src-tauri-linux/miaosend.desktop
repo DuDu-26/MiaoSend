@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=妙传
+Name[zh_CN]=妙传
+GenericName=发送到邮箱
+Comment=把文件和文字一键发到预设邮箱
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories=Utility;Network;Email;
+MimeType=application/octet-stream;application/pdf;application/zip;application/x-7z-compressed;application/x-rar;application/x-tar;application/gzip;text/plain;text/csv;image/jpeg;image/png;image/gif;image/bmp;image/webp;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/wps-office.doc;application/wps-office.docx;application/wps-office.xls;application/wps-office.xlsx;application/wps-office.ppt;application/wps-office.pptx;application/vnd.ofd;video/mp4;audio/mpeg;
+StartupWMClass=miaosend
