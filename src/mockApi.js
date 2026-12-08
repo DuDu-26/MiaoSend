@@ -1,5 +1,5 @@
 // 仅用于在浏览器里预览界面（不在 Tauri 中运行时）
-import { MOCK_MAILS, mockDetail } from './inbox/mockInbox.js';
+import { MOCK_MAILS, MOCK_SENT, mockDetail } from './inbox/mockInbox.js';
 export function installMockApi() {
   const params = new URLSearchParams(location.search);
   const scenario = params.get('s') || 'ready';
@@ -24,7 +24,7 @@ export function installMockApi() {
     timeoutSeconds: 60,
     themeColor: params.get('t') || 'blue',
     appearance: params.get('m') || 'system',
-    imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true,
+    imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true, mailDir: '',
     closeAction: 'ask',
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
@@ -58,14 +58,22 @@ export function installMockApi() {
     },
     test: async () => { await new Promise((r) => setTimeout(r, 700)); return { ok: true }; },
     send: async () => { await new Promise((r) => setTimeout(r, scenario === 'sending' ? 1e9 : 1200)); return { ok: true, rejected: [], history }; },
-    inboxCached: async () => ({ items: scenario === 'empty' ? [] : MOCK_MAILS, lastSync: new Date().toISOString(), ready: scenario !== 'empty' }),
-    inboxSync: async () => { await new Promise((r) => setTimeout(r, 900)); return { items: MOCK_MAILS, newCount: 0, lastSync: new Date().toISOString() }; },
+    inboxCached: async (folder = 'inbox') => ({ items: scenario === 'empty' ? [] : folder === 'sent' ? MOCK_SENT : MOCK_MAILS, lastSync: new Date().toISOString(), ready: scenario !== 'empty', pending: 0, root: 'C:\\Users\\me\\AppData\\Roaming\\com.miaosend.app\\mail' }),
+    inboxSync: async (folder = 'inbox') => { await new Promise((r) => setTimeout(r, 700)); return { items: folder === 'sent' ? MOCK_SENT : MOCK_MAILS, newCount: 0, pending: 0, lastSync: new Date().toISOString() }; },
+    inboxPrefetch: async (folder = 'inbox') => ({ items: folder === 'sent' ? MOCK_SENT : MOCK_MAILS, pending: 0 }),
     inboxOpen: async (uid) => { await new Promise((r) => setTimeout(r, 150)); return mockDetail(uid); },
     inboxFlag: async () => {},
     inboxAttachment: async (uid, idx) => 'C:\\mock\\' + mockDetail(uid).attachments[idx].name,
     inboxTest: async () => { await new Promise((r) => setTimeout(r, 600)); return { ok: true, count: 286 }; },
+    inboxMove: async (to) => to,
+    openFolder: async () => {},
+    pickFolder: async () => 'D:\\邮件',
     reply: async () => { await new Promise((r) => setTimeout(r, 900)); return { ok: true, history }; },
     pickSavePath: async (n) => 'C:\\mock\\' + n,
+    storeGet: async (name) => { try { return JSON.parse(localStorage.getItem('mock-' + name)); } catch { return null; } },
+    storeSet: async (name, v) => localStorage.setItem('mock-' + name, JSON.stringify(v)),
+    showWindow: async () => {},
+    notify: async (t, b) => console.log('notify', t, b),
     createShortcut: async () => ({ ok: true }),
     openDataDir: async () => {},
     quit: async () => {},

@@ -220,8 +220,12 @@ async fn mail_send(app: AppHandle, payload: SendPayload) -> Value {
     if !text.is_empty() {
         entry["text"] = json!(text.chars().take(200).collect::<String>());
     }
+    let mail_data = data_dir(&app);
     let r = tauri::async_runtime::spawn_blocking(move || {
-        mailcore::send(&cfg, &payload.files, &payload.recipients, &payload.subject, &payload.body)
+        let res = mailcore::send(&cfg, &payload.files, &payload.recipients, &payload.subject, &payload.body)?;
+        // 存一份到邮箱的“已发送”（失败不影响发送结果）
+        let _ = mailcore::inbox::append_sent(&mail_data, &cfg, &res.raw);
+        Ok(res)
     })
     .await
     .unwrap_or_else(|e| Err(e.to_string()));
@@ -443,7 +447,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            inbox_cached, inbox_sync, inbox_open, inbox_flag, inbox_attachment, inbox_test, mail_reply,
+            inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_move, open_folder, mail_reply, store_get, store_set, show_window,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir,
             clear_history, hide_to_tray, get_autostart, set_autostart, quit
         ])

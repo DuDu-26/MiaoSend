@@ -139,7 +139,7 @@ input, textarea { user-select: text; }
 }
 
 @keyframes overlay-in { from { opacity: 0 } to { opacity: 1 } }
-/* 注意：居中用的是 Tailwind 的 translate 属性，这里只动 transform 的缩放/位移，不能再写 translate(-50%,-50%)，否则会叠加导致弹窗从左上角闪过 */
+/* 弹窗用 flex 居中（见 ui.jsx），动画里只用 transform
 @keyframes content-in { from { opacity: 0; transform: translateY(6px) scale(.97) } to { opacity: 1; transform: none } }
 .dialog-overlay[data-state="open"] { animation: overlay-in .18s ease-out; }
 .dialog-content[data-state="open"] { animation: content-in .22s var(--ease-out-quint); }
@@ -148,3 +148,8 @@ input, textarea { user-select: text; }
 
 .toast-ok [data-icon] { color: var(--accent); }
 .toast-err [data-icon] { color: #ef4444; }
+
+/* 写信编辑器 */
+.compose-editor p, .compose-editor div { margin: 0; }
+.compose-editor ul, .compose-editor ol { padding-left: 1.6em; margin: 0; }
+.compose-editor:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .7; }

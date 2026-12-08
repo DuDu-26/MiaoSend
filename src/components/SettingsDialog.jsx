@@ -19,7 +19,19 @@ const IMAP_SECURITY = [
 const INBOX_DAYS = [30, 60, 90, 180];
 const PLACEHOLDERS = ['{文件名}', '{文件数}', '{总大小}', '{日期}', '{时间}', '{计算机}', '{用户}'];
 
-export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave }) {
+export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave, mailRoot, onMailRootChanged }) {
+  const [moving, setMoving] = useState(false);
+  async function changeRoot(to) {
+    if (to === null) return;
+    setMoving(true);
+    try {
+      const p = await window.api.inboxMove(to);
+      toast.success('邮件存放位置已更改', { description: p });
+      await onMailRootChanged?.();
+      setD((x) => ({ ...x, mailDir: to }));
+    } catch (e) { toast.error('更改失败', { description: String(e) }); }
+    setMoving(false);
+  }
   const [d, setD] = useState(cfg);
   const [showPass, setShowPass] = useState(false);
   const [test, setTest] = useState(null); // null | 'loading' | {ok, error}
@@ -134,7 +146,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
               <Label htmlFor="pass">客户端专用密码</Label>
               <div className="relative">
                 <input id="pass" className="field pr-9" type={showPass ? 'text' : 'password'} value={d.password} onChange={(e) => set('password', e.target.value)} />
-                <button className="muted absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:text-[var(--text)]" onClick={() => setShowPass((v) => !v)} title={showPass ? '隐藏' : '显示'}>
+                <button className="muted absolute inset-y-0 right-2 my-auto flex h-7 items-center p-1 hover:text-[var(--text)]" onClick={() => setShowPass((v) => !v)} title={showPass ? '隐藏' : '显示'}>
                   {showPass ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
@@ -206,6 +218,20 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
                     {n} 天
                   </button>
                 ))}
+              </div>
+            </div>
+            <div>
+              <Label>邮件存放位置</Label>
+              <div className="flex items-center gap-2">
+                <div className="field flex min-w-0 flex-1 items-center text-[13px]" title={mailRoot}><span className="truncate">{mailRoot || '默认位置'}</span></div>
+                <button className="btn btn-outline h-[38px] shrink-0" disabled={moving} onClick={async () => { const p = await window.api.pickFolder(); if (p) changeRoot(Array.isArray(p) ? p[0] : p); }}>
+                  {moving ? <Loader2 size={15} className="animate-spin" /> : null}更改
+                </button>
+                <button className="btn btn-ghost icon-btn h-[38px] w-[38px] shrink-0" title="打开文件夹" onClick={() => window.api.openFolder(mailRoot)}><FolderOpen size={16} /></button>
+              </div>
+              <div className="muted mt-1.5 flex items-center justify-between text-[12.5px]">
+                <span>每封邮件按发件人分文件夹存放，附件存成原文件；更改后会把已有邮件搬过去</span>
+                {d.mailDir ? <button className="link shrink-0 text-[12.5px]" disabled={moving} onClick={() => changeRoot('')}>恢复默认</button> : null}
               </div>
             </div>
             <div className="flex items-center justify-between gap-3 pt-1">

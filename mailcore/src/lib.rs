@@ -58,6 +58,8 @@ pub struct Config {
     pub inbox_days: u32,
     /// 是否启用收信
     pub inbox_enabled: bool,
+    /// 邮件存放位置，留空时放在数据目录的 mail 下
+    pub mail_dir: String,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -84,6 +86,7 @@ impl Default for Config {
             imap_security: "ssl".into(),
             inbox_days: 60,
             inbox_enabled: true,
+            mail_dir: String::new(),
         }
     }
 }
@@ -273,6 +276,8 @@ pub fn test(cfg: &Config) -> Result<(), String> {
 
 pub struct SendResult {
     pub message_id: String,
+    /// 发出去的原始邮件（用来存一份到“已发送”）
+    pub raw: Vec<u8>,
 }
 
 pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject: &str, body: &str) -> Result<SendResult, String> {
@@ -288,26 +293,42 @@ pub struct ReplyTo {
 }
 
 pub fn send_ex(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], cc: &[Recipient], subject: &str, body: &str, reply: Option<&ReplyTo>) -> Result<SendResult, String> {
+    send_mail(cfg, &Outgoing { files: files.to_vec(), to: recipients.to_vec(), cc: cc.to_vec(), bcc: vec![], subject: subject.into(), body: body.into(), html: None, reply: reply.cloned() })
+}
+
+/// 一封要发出去的邮件（写信页用：可带 HTML 正文、抄送、密送）
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Outgoing {
+    pub files: Vec<FileInfo>,
+    pub to: Vec<Recipient>,
+    pub cc: Vec<Recipient>,
+    pub bcc: Vec<Recipient>,
+    pub subject: String,
+    /// 纯文本正文（HTML 邮件也要有，给不支持 HTML 的客户端看）
+    pub body: String,
+    pub html: Option<String>,
+    pub reply: Option<ReplyTo>,
+}
+
+pub fn send_mail(cfg: &Config, o: &Outgoing) -> Result<SendResult, String> {
     if cfg.smtp_host.trim().is_empty() || cfg.from_address.trim().is_empty() {
         return Err("请先在设置里填写服务器和发件地址".into());
     }
-    if recipients.is_empty() {
+    if o.to.is_empty() && o.cc.is_empty() && o.bcc.is_empty() {
         return Err("请至少选择一个收件人".into());
     }
-    if files.is_empty() && body.trim().is_empty() {
+    if o.files.is_empty() && o.body.trim().is_empty() && o.html.as_deref().unwrap_or("").trim().is_empty() {
         return Err("请先添加文件或写点文字".into());
     }
     let mut builder = Message::builder()
         .from(mailbox(&cfg.from_name, &cfg.from_address)?)
-        .subject(subject)
-        .user_agent("MiaoSend 1.7".into());
-    for r in recipients {
-        builder = builder.to(mailbox(&r.name, &r.address)?);
-    }
-    for r in cc {
-        builder = builder.cc(mailbox(&r.name, &r.address)?);
-    }
-    if let Some(rp) = reply {
+        .subject(o.subject.clone())
+        .user_agent("MiaoSend 2".into());
+    for r in &o.to { builder = builder.to(mailbox(&r.name, &r.address)?); }
+    for r in &o.cc { builder = builder.cc(mailbox(&r.name, &r.address)?); }
+    for r in &o.bcc { builder = builder.bcc(mailbox(&r.name, &r.address)?); }
+    if let Some(rp) = &o.reply {
         let id = rp.in_reply_to.trim();
         if !id.is_empty() {
             let id = format!("<{}>", id.trim_matches(|c| c == '<' || c == '>'));
@@ -316,29 +337,34 @@ pub fn send_ex(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], cc: &
             builder = builder.references(refs);
         }
     }
-    // 只发文字：普通纯文本邮件，不带附件结构
-    if files.is_empty() {
-        let msg = builder.singlepart(SinglePart::plain(body.to_string())).map_err(|e| format!("生成邮件失败：{}", e))?;
-        let t = transport(cfg)?;
-        let resp = t.send(&msg).map_err(|e| explain_with(&e, cfg))?;
-        return Ok(SendResult { message_id: resp.message().collect::<Vec<_>>().join(" ") });
-    }
-    let mut mp = MultiPart::mixed().singlepart(SinglePart::plain(body.to_string()));
-    for f in files {
-        let data = std::fs::read(&f.path).map_err(|e| format!("读取文件失败：{}（{}）", f.name, e))?;
-        let mime = mime_guess::from_path(&f.path).first_or_octet_stream().essence_str().to_string();
-        let name = Path::new(&f.path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.name.clone());
-        let enc = encode_word(&name);
-        let part = SinglePart::builder()
-            .header(RawContentType(format!("{}; name=\"{}\"", mime, enc)))
-            .header(RawDisposition(format!("attachment; filename=\"{}\"", enc)))
-            .body(Body::new(data));
-        mp = mp.singlepart(part);
-    }
-    let msg = builder.multipart(mp).map_err(|e| format!("生成邮件失败：{}", e))?;
+    let html = o.html.as_deref().filter(|h| !h.trim().is_empty());
+    let msg = if o.files.is_empty() {
+        match html {
+            // 只发文字：普通纯文本邮件，不带附件结构
+            None => builder.singlepart(SinglePart::plain(o.body.clone())),
+            Some(h) => builder.multipart(MultiPart::alternative_plain_html(o.body.clone(), h.to_string())),
+        }
+    } else {
+        let mut mp = match html {
+            None => MultiPart::mixed().singlepart(SinglePart::plain(o.body.clone())),
+            Some(h) => MultiPart::mixed().multipart(MultiPart::alternative_plain_html(o.body.clone(), h.to_string())),
+        };
+        for f in &o.files {
+            let data = std::fs::read(&f.path).map_err(|e| format!("读取文件失败：{}（{}）", f.name, e))?;
+            let mime = mime_guess::from_path(&f.path).first_or_octet_stream().essence_str().to_string();
+            let name = Path::new(&f.path).file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.name.clone());
+            let enc = encode_word(&name);
+            let part = SinglePart::builder()
+                .header(RawContentType(format!("{}; name=\"{}\"", mime, enc)))
+                .header(RawDisposition(format!("attachment; filename=\"{}\"", enc)))
+                .body(Body::new(data));
+            mp = mp.singlepart(part);
+        }
+        builder.multipart(mp)
+    }.map_err(|e| format!("生成邮件失败：{}", e))?;
     let t = transport(cfg)?;
     let resp = t.send(&msg).map_err(|e| explain_with(&e, cfg))?;
-    Ok(SendResult { message_id: resp.message().collect::<Vec<_>>().join(" ") })
+    Ok(SendResult { message_id: resp.message().collect::<Vec<_>>().join(" "), raw: msg.formatted() })
 }
 
 /// RFC 2047 编码文件名。国内常见邮件系统（Coremail、Exchange/Outlook、Foxmail 等）发信时都用这种写法，兼容性最好。

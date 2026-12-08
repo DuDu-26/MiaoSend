@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save as SAVE } from '@tauri-apps/plugin-dialog';
+import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 export function installTauriApi() {
   window.api = {
@@ -17,15 +18,29 @@ export function installTauriApi() {
     render: (template, files) => invoke('render', { template, files }),
     test: (cfg) => invoke('mail_test', { cfg }),
     send: (payload) => invoke('mail_send', { payload }),
-    // 收信
-    inboxCached: () => invoke('inbox_cached'),
-    inboxSync: () => invoke('inbox_sync'),
-    inboxOpen: (uid) => invoke('inbox_open', { uid }),
-    inboxFlag: (uid, flag, on) => invoke('inbox_flag', { uid, flag, on }),
-    inboxAttachment: (uid, idx, dest = null, open = true) => invoke('inbox_attachment', { uid, idx, dest, open }),
+    // 收信（folder：inbox | sent）
+    inboxCached: (folder = 'inbox') => invoke('inbox_cached', { folder }),
+    inboxSync: (folder = 'inbox') => invoke('inbox_sync', { folder }),
+    inboxPrefetch: (folder = 'inbox') => invoke('inbox_prefetch', { folder }),
+    inboxOpen: (uid, folder = 'inbox') => invoke('inbox_open', { uid, folder }),
+    inboxFlag: (uid, flag, on, folder = 'inbox') => invoke('inbox_flag', { uid, flag, on, folder }),
+    inboxAttachment: (uid, idx, dest = null, open = true, folder = 'inbox') => invoke('inbox_attachment', { uid, idx, dest, open, folder }),
     inboxTest: (cfg) => invoke('inbox_test', { cfg }),
+    inboxMove: (to) => invoke('inbox_move', { to }),
+    openFolder: (path) => invoke('open_folder', { path }),
+    pickFolder: () => open({ directory: true, multiple: false, title: '选择邮件存放位置' }),
     reply: (payload) => invoke('mail_reply', { payload }),
     pickSavePath: (name) => SAVE({ defaultPath: name, title: '保存附件' }),
+    storeGet: (name) => invoke('store_get', { name }),
+    storeSet: (name, value) => invoke('store_set', { name, value }),
+    showWindow: () => invoke('show_window'),
+    notify: async (title, body) => {
+      try {
+        let ok = await isPermissionGranted();
+        if (!ok) ok = (await requestPermission()) === 'granted';
+        if (ok) sendNotification({ title, body });
+      } catch { /* 系统不支持通知时只在窗口里提示 */ }
+    },
     createShortcut: (place) => invoke('create_shortcut', { place }),
     openDataDir: () => invoke('open_data_dir'),
     quit: () => invoke('quit'),

@@ -17,7 +17,7 @@ export const MOCK_MAILS = D.map(([fromName, fromAddr, subject, snippet, ts, seen
   size: 40000, attachments, partial: false, messageId: `m${i}@cncc.cn`, html: !!html, to: ['张三'],
 }));
 export function mockDetail(uid) {
-  const m = MOCK_MAILS.find((x) => x.uid === uid);
+  const m = [...MOCK_MAILS, ...MOCK_SENT].find((x) => x.uid === uid);
   const text = m.snippet + '\n\n如有疑问，请联系' + m.fromName + '，分机 8021。\n\n' + m.fromName + '\n' + new Date(m.ts * 1000).toLocaleDateString('zh-CN');
   return {
     meta: m,
@@ -30,3 +30,9 @@ export function mockDetail(uid) {
     references: `<${m.messageId}>`,
   };
 }
+export const MOCK_SENT = [
+  ['张三', 'zhangsan@cncc.cn', '回复：【会议通知】12 月 10 日项目评审会', '收到，我准时参加。', now - 3600, true, [], false, ['张敏']],
+  ['张三', 'zhangsan@cncc.cn', '2027 年度预算编制材料（设计二所）', '王主任：附件是我们所的预算编制材料，请审阅。', now - 86400 - 7200, true, ['设计二所预算.xlsx'], false, ['王建国']],
+].map(([fromName, fromAddr, subject, snippet, ts, seen, attachments, html, to], i) => ({
+  uid: 500 - i, fromName, fromAddr, subject, snippet, ts, date: '', seen, answered: false, flagged: false, size: 2000, attachments, partial: false, messageId: `s${i}@cncc.cn`, to,
+}));

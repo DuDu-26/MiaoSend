@@ -21,27 +21,30 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content
-          className="dialog-content panel fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl shadow-2xl outline-none"
-          style={{ maxWidth: width, height: height ? `min(${height}px, calc(100vh - 32px))` : undefined }}
-          onOpenAutoFocus={(e) => e.preventDefault()}
-        >
-          <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
-            <div>
-              <DialogPrimitive.Title className="text-[17px] font-semibold">{title}</DialogPrimitive.Title>
-              {description ? (
-                <DialogPrimitive.Description className="muted mt-0.5 text-[13px]">{description}</DialogPrimitive.Description>
-              ) : (
-                <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
-              )}
+        {/* 用 flex 居中，不用 translate：旧版 WebView2 / 麒麟的 WebKit 上 translate 和动画叠加会让弹窗从右下角飞进来 */}
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <DialogPrimitive.Content
+            className="dialog-content panel pointer-events-auto flex max-h-full w-full flex-col rounded-2xl shadow-2xl outline-none"
+            style={{ maxWidth: width, height: height ? `min(${height}px, calc(100vh - 32px))` : undefined }}
+            onOpenAutoFocus={(e) => e.preventDefault()}
+          >
+            <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">
+              <div>
+                <DialogPrimitive.Title className="text-[17px] font-semibold">{title}</DialogPrimitive.Title>
+                {description ? (
+                  <DialogPrimitive.Description className="muted mt-0.5 text-[13px]">{description}</DialogPrimitive.Description>
+                ) : (
+                  <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
+                )}
+              </div>
+              <DialogPrimitive.Close className="btn btn-ghost icon-btn -mr-2 h-8 w-8" aria-label="关闭">
+                <X size={17} />
+              </DialogPrimitive.Close>
             </div>
-            <DialogPrimitive.Close className="btn btn-ghost icon-btn -mr-2 h-8 w-8" aria-label="关闭">
-              <X size={17} />
-            </DialogPrimitive.Close>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
-          {footer ? <div className="hairline flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div> : null}
-        </DialogPrimitive.Content>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+            {footer ? <div className="hairline flex items-center justify-end gap-2 border-t px-5 py-3">{footer}</div> : null}
+          </DialogPrimitive.Content>
+        </div>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );

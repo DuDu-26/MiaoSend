@@ -3,11 +3,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarDays, CalendarRange, ChevronDown, Clock, CornerUpLeft, Download, Forward, Inbox, ListTodo, Loader2,
-  Mail, Maximize2, Paperclip, RefreshCw, Reply, ReplyAll, Search, Send, Settings2, Star, Sun, X,
+  AlertTriangle, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, FolderOpen, Forward, Inbox, ListTodo, Loader2,
+  Mail, Maximize2, Paperclip, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
 import { avatarColor, dayGroup, FILTERS, filterMails, formatSize, fullTime, mailTime, senderLabel, timeAgo } from '../util.js';
+import { shortDate } from '../todo/todos.js';
+
+const whoLabel = (m, folder) => (folder === 'sent' ? '发给 ' + ((m.to || []).join('、') || '（无收件人）') : senderLabel(m));
+const avatarName = (m, folder) => (folder === 'sent' ? (m.to || [])[0] || '?' : senderLabel(m));
 
 const FILTER_ICON = { today: Sun, '3d': Clock, '7d': CalendarRange, all: Inbox };
 
@@ -29,16 +33,19 @@ function NavItem({ icon: I, label, count, active, onClick, disabled }) {
   );
 }
 
-export function Sidebar({ inbox, filter, onFilter, page, onPage, onSettings }) {
+export function Sidebar({ inbox, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount }) {
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, filterMails(inbox.items, f.id).length])), [inbox.items]);
+  const inMail = page === 'home' || page === 'mail';
   return (
     <div className="flex w-[184px] shrink-0 flex-col pb-2 pl-2">
-      <div className="muted mb-1 mt-1 px-3 text-[12px] font-semibold tracking-wider">邮件</div>
+      <button className={`btn mb-3 h-10 w-full rounded-xl ${page === 'compose' ? 'btn-primary' : 'btn-outline border-[var(--accent-line)] text-accent'}`} onClick={onCompose}><PenLine size={16} />写邮件</button>
+      <div className="muted mb-1 px-3 text-[12px] font-semibold tracking-wider">收件箱</div>
       {FILTERS.map((f) => (
-        <NavItem key={f.id} icon={FILTER_ICON[f.id]} label={f.name} count={counts[f.id]} active={page !== 'plan' && filter === f.id} onClick={() => onFilter(f.id)} />
+        <NavItem key={f.id} icon={FILTER_ICON[f.id]} label={f.name} count={counts[f.id]} active={inMail && folder === 'inbox' && filter === f.id} onClick={() => onFilter(f.id)} />
       ))}
+      <NavItem icon={SendHorizontal} label="已发送" count={sentCount} active={page === 'mail' && folder === 'sent'} onClick={onSent} />
       <div className="muted mb-1 mt-5 px-3 text-[12px] font-semibold tracking-wider">事项</div>
-      <NavItem icon={ListTodo} label="待办" active={page === 'plan'} onClick={() => onPage('plan')} />
+      <NavItem icon={ListTodo} label="待办" count={todoCount} active={page === 'plan'} onClick={() => onPage('plan')} />
       <NavItem icon={CalendarDays} label="日历" onClick={() => onPage('plan')} />
       <div className="flex-1" />
       <AccountCard inbox={inbox} onSettings={onSettings} />
@@ -48,7 +55,7 @@ export function Sidebar({ inbox, filter, onFilter, page, onPage, onSettings }) {
 
 function AccountCard({ inbox, onSettings }) {
   const { ready, syncing, lastSync, error } = inbox;
-  const status = !ready ? '未设置收信' : syncing ? '正在收信…' : error ? '收信失败' : lastSync ? timeAgo(lastSync).replace('刚刚', '刚刚同步') : '等待同步';
+  const status = !ready ? '未设置收信' : syncing ? '正在收信…' : error ? '收信失败' : inbox.pending ? `正在下载 ${inbox.pending} 封` : lastSync ? timeAgo(lastSync).replace('刚刚', '刚刚同步') : '等待同步';
   return (
     <div className="panel flex items-center gap-2.5 rounded-xl px-3 py-2.5" title={error || ''}>
       <Mail size={17} className={error ? 'text-red-500' : 'text-accent'} />
@@ -70,14 +77,14 @@ function AccountCard({ inbox, onSettings }) {
 }
 
 // ---------------- 列表 ----------------
-function MailRow({ m, selected, wide, onClick }) {
+function MailRow({ m, selected, wide, onClick, folder, todo }) {
   return (
     <button onClick={onClick} className={`relative flex w-full gap-3 rounded-xl px-3 py-3 text-left transition-colors ${selected ? 'bg-accent-soft' : 'hover:bg-[var(--panel-2)]'}`}>
       {!m.seen ? <span className="absolute left-1 top-[22px] size-[6px] rounded-full bg-accent" /> : null}
-      <Avatar name={senderLabel(m)} />
+      <Avatar name={avatarName(m, folder)} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className={`truncate text-[14px] ${!m.seen ? 'font-semibold' : 'font-medium'}`}>{senderLabel(m)}</span>
+          <span className={`truncate text-[14px] ${!m.seen ? 'font-semibold' : 'font-medium'}`}>{whoLabel(m, folder)}</span>
           <span className="flex-1" />
           {m.answered ? <CornerUpLeft size={13} className="muted shrink-0" /> : null}
           {m.flagged ? <Star size={13} className="shrink-0 fill-amber-400 text-amber-400" /> : null}
@@ -86,12 +93,13 @@ function MailRow({ m, selected, wide, onClick }) {
         </div>
         <div className={`mt-0.5 truncate text-[13.5px] ${!m.seen ? 'font-semibold' : ''}`}>{m.subject || '（无主题）'}</div>
         {m.snippet ? <div className="muted mt-0.5 truncate text-[12.5px]">{m.snippet}</div> : null}
-        {wide && m.attachments?.length && !m.partial ? (
+        {todo || (wide && m.attachments?.length && !m.partial) ? (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            {m.attachments.slice(0, 3).map((a, i) => (
+            {todo ? <span className="flex h-[22px] items-center gap-1 rounded-md px-2 text-[12px] font-medium" style={{ color: todo.done ? '#10b981' : '#d97706', background: `color-mix(in srgb, ${todo.done ? '#10b981' : '#f59e0b'} 14%, transparent)` }}><Flag size={12} />{todo.done ? '待办已完成' : `待办${todo.ddl ? ' · ' + shortDate(todo.ddl) : ''}`}</span> : null}
+            {wide && !m.partial ? m.attachments.slice(0, 3).map((a, i) => (
               <span key={a + i} className="flex h-[22px] max-w-[200px] items-center gap-1.5 rounded-md bg-[var(--panel-2)] pl-0.5 pr-2 text-[12px]"><FileBadge name={a} size={18} /><span className="truncate">{a}</span></span>
-            ))}
-            {m.attachments.length > 3 ? <span className="muted text-[12px]">等 {m.attachments.length} 个</span> : null}
+            )) : null}
+            {wide && m.attachments.length > 3 ? <span className="muted text-[12px]">等 {m.attachments.length} 个</span> : null}
           </div>
         ) : null}
       </div>
@@ -99,24 +107,27 @@ function MailRow({ m, selected, wide, onClick }) {
   );
 }
 
-export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, onSettings }) {
+export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, onSettings, todoOf }) {
+  const folder = inbox.folder;
   const [q, setQ] = useState('');
   const [unread, setUnread] = useState(false);
-  const list = useMemo(() => filterMails(inbox.items, filter, q, unread), [inbox.items, filter, q, unread]);
-  const title = FILTERS.find((f) => f.id === filter)?.name;
+  const f = folder === 'sent' ? 'all' : filter;
+  const list = useMemo(() => filterMails(inbox.items, f, q, unread), [inbox.items, f, q, unread]);
+  const title = folder === 'sent' ? '已发送' : FILTERS.find((x) => x.id === filter)?.name;
   const unreadCount = list.filter((m) => !m.seen).length;
   let lastGroup = null;
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 pl-4 pr-2">
         <span className="text-[16px] font-semibold">{title}</span>
-        {unreadCount ? <span className="muted text-[13px]">{unreadCount} 封未读</span> : null}
+        {folder !== 'sent' && unreadCount ? <span className="muted text-[13px]">{unreadCount} 封未读</span> : null}
+        {folder === 'sent' ? <span className="muted text-[13px]">{list.length} 封</span> : null}
         <span className="flex-1" />
         <div className="relative">
-          <Search size={14} className="muted pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Search size={14} className="muted pointer-events-none absolute inset-y-0 left-2.5 my-auto" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索" className="field h-8 w-[132px] rounded-lg pl-8 text-[13px] focus:w-[180px]" />
         </div>
-        <button className={`btn h-8 px-2.5 text-[13px] ${unread ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} onClick={() => setUnread((v) => !v)}>仅未读</button>
+        {folder !== 'sent' ? <button className={`btn h-8 px-2.5 text-[13px] ${unread ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} onClick={() => setUnread((v) => !v)}>仅未读</button> : null}
         {onExpand ? <button className="btn btn-ghost icon-btn h-8 w-8" title="展开邮箱" onClick={onExpand}><Maximize2 size={15} /></button> : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
@@ -125,15 +136,15 @@ export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, on
         ) : !list.length ? (
           inbox.syncing && !inbox.items.length ? <Empty icon={Loader2} spin title="正在收信…" desc="第一次收信会慢一点" />
             : inbox.error && !inbox.items.length ? <Empty icon={AlertTriangle} title="收信失败" desc={inbox.error} action={<button className="btn btn-outline mt-4" onClick={() => inbox.sync(true)}>重试</button>} />
-              : <Empty icon={Inbox} title={q ? '没有找到' : unread ? '没有未读邮件' : '这里还没有邮件'} />
+              : <Empty icon={Inbox} title={q ? '没有找到' : unread ? '没有未读邮件' : folder === 'sent' ? '还没有已发送的邮件' : '这里还没有邮件'} desc={folder === 'sent' && !q ? '会同步邮箱里的“已发送”，用妙传发的信也会存进去' : ''} />
         ) : list.map((m) => {
           const g = dayGroup(m.ts);
-          const label = g !== lastGroup && filter !== 'today' ? g : null;
+          const label = g !== lastGroup && f !== 'today' ? g : null;
           lastGroup = g;
           return (
             <div key={m.uid}>
               {label ? <div className="muted px-3 pb-1 pt-3 text-[12px] font-semibold first:pt-1">{label}</div> : null}
-              <MailRow m={m} wide={wide} selected={m.uid === selected} onClick={() => onSelect(m)} />
+              <MailRow m={m} wide={wide} folder={folder} todo={todoOf?.(m)} selected={m.uid === selected} onClick={() => onSelect(m)} />
             </div>
           );
         })}
@@ -178,7 +189,8 @@ function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
 
-export function Reader({ uid, inbox, cfg, onSent }) {
+export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
+  const folder = inbox.folder;
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
   const [compose, setCompose] = useState(null); // null | 'reply' | 'all' | 'forward'
@@ -190,7 +202,7 @@ export function Reader({ uid, inbox, cfg, onSent }) {
     let alive = true;
     setDetail(null); setErr(''); setCompose(null);
     scroller.current?.scrollTo(0, 0);
-    window.api.inboxOpen(uid).then((d) => {
+    window.api.inboxOpen(uid, folder).then((d) => {
       if (!alive) return;
       setDetail(d);
       inbox.patch(uid, { snippet: d.meta.snippet, attachments: d.attachments.map((a) => a.name), partial: false });
@@ -205,31 +217,37 @@ export function Reader({ uid, inbox, cfg, onSent }) {
   const m = detail?.meta || meta || {};
   const openAtt = async (a) => {
     const t = toast.loading('正在打开 ' + a.name);
-    try { await window.api.inboxAttachment(uid, a.idx); toast.dismiss(t); } catch (e) { toast.error('打开失败', { id: t, description: String(e) }); }
+    try { await window.api.inboxAttachment(uid, a.idx, null, true, folder); toast.dismiss(t); } catch (e) { toast.error('打开失败', { id: t, description: String(e) }); }
   };
   const saveAtt = async (a) => {
     const dest = await window.api.pickSavePath(a.name);
     if (!dest) return;
-    try { await window.api.inboxAttachment(uid, a.idx, dest, false); toast.success('已保存', { description: dest }); } catch (e) { toast.error('保存失败', { description: String(e) }); }
+    try { await window.api.inboxAttachment(uid, a.idx, dest, false, folder); toast.success('已保存', { description: dest }); } catch (e) { toast.error('保存失败', { description: String(e) }); }
   };
 
   return (
     <div className="panel relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
       <div className="flex shrink-0 items-center gap-1.5 px-5 pb-1 pt-4">
-        <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('reply')}><Reply size={15} />回复</button>
-        <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('all')}><ReplyAll size={15} />回复全部</button>
+        {folder !== 'sent' ? <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('reply')}><Reply size={15} />回复</button> : null}
+        {folder !== 'sent' ? <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('all')}><ReplyAll size={15} />回复全部</button> : null}
         <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('forward')}><Forward size={15} />转发</button>
         <span className="flex-1" />
-        <button className="btn btn-ghost icon-btn h-8 w-8" title={m.flagged ? '取消星标' : '星标'} onClick={() => inbox.setFlag(uid, 'flagged', !m.flagged)}>
+        {detail?.dir ? <button className="btn btn-ghost icon-btn h-8 w-8" title="打开这封邮件的文件夹" onClick={() => window.api.openFolder(detail.dir)}><FolderOpen size={16} /></button> : null}
+        {folder !== 'sent' ? <button className="btn btn-ghost icon-btn h-8 w-8" title={m.flagged ? '取消星标' : '星标'} onClick={() => inbox.setFlag(uid, 'flagged', !m.flagged)}>
           <Star size={16} className={m.flagged ? 'fill-amber-400 text-amber-400' : ''} />
-        </button>
+        </button> : null}
+        {onTodo ? (
+          <button className={`btn h-8 px-3 text-[13px] ${todo ? 'btn-outline' : 'btn-primary'}`} disabled={!detail} onClick={() => onTodo(detail, todo)}>
+            <Flag size={15} />{todo ? (todo.done ? '待办已完成' : `待办 · ${todo.ddl ? shortDate(todo.ddl) : '无截止'}`) : '转为待办'}
+          </button>
+        ) : null}
       </div>
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         <div className="select-text pt-4 text-[20px] font-semibold leading-snug">{m.subject || '（无主题）'}</div>
         <div className="mt-3.5 flex items-center gap-3">
-          <Avatar name={senderLabel(m)} size={38} />
+          <Avatar name={avatarName(m, folder)} size={38} />
           <div className="min-w-0 flex-1">
-            <div className="select-text truncate text-[14px] font-medium">{senderLabel(m)} <span className="muted font-normal">&lt;{m.fromAddr}&gt;</span></div>
+            <div className="select-text truncate text-[14px] font-medium">{folder === 'sent' ? '我' : senderLabel(m)} <span className="muted font-normal">&lt;{m.fromAddr}&gt;</span></div>
             <div className="muted truncate text-[12.5px]">
               {detail ? '发给 ' + [...detail.to, ...detail.cc].map(personLabel).join('、') + ' · ' : ''}{m.ts ? fullTime(m.ts) : ''}
             </div>
@@ -264,7 +282,7 @@ export function Reader({ uid, inbox, cfg, onSent }) {
       </div>
       <AnimatePresence>
         {compose && detail ? (
-          <ReplyBox key={compose + uid} mode={compose} detail={detail} cfg={cfg} onClose={() => setCompose(null)}
+          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} onClose={() => setCompose(null)}
             onSent={(h) => { setCompose(null); if (compose !== 'forward') inbox.patch(uid, { answered: true }); onSent?.(h); }} />
         ) : null}
       </AnimatePresence>
@@ -286,7 +304,7 @@ function quote(detail) {
   return head + (detail.text || '').trim();
 }
 
-function ReplyBox({ mode, detail, cfg, onClose, onSent }) {
+function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
   const m = detail.meta;
   const me = (cfg.fromAddress || cfg.userName || '').toLowerCase();
   const initialTo = useMemo(() => {
@@ -316,7 +334,7 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent }) {
     try {
       if (mode === 'forward' && withAtt && detail.attachments.length) {
         const paths = [];
-        for (const a of detail.attachments) paths.push(await window.api.inboxAttachment(m.uid, a.idx, null, false));
+        for (const a of detail.attachments) paths.push(await window.api.inboxAttachment(m.uid, a.idx, null, false, folder));
         files = await window.api.fileInfo(paths);
       }
     } catch (e) { setSending(false); toast.error('准备附件失败', { description: String(e) }); return; }
@@ -364,45 +382,3 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent }) {
   );
 }
 
-// ---------------- 右侧：月历 + 待办（待办下一版上线） ----------------
-export function MiniMonth({ onOpen }) {
-  const [base, setBase] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
-  const today = new Date();
-  const first = (base.getDay() + 6) % 7; // 周一开头
-  const days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
-  const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  while (cells.length % 7) cells.push(null);
-  const isToday = (d) => d && today.getFullYear() === base.getFullYear() && today.getMonth() === base.getMonth() && today.getDate() === d;
-  const shift = (n) => setBase((b) => new Date(b.getFullYear(), b.getMonth() + n, 1));
-  return (
-    <div className="panel rounded-2xl p-3.5">
-      <div className="mb-1.5 flex items-center">
-        <button className="text-[15px] font-semibold hover:text-accent" onClick={onOpen} title="打开日历">{base.getFullYear()} 年 {base.getMonth() + 1} 月</button>
-        <span className="flex-1" />
-        <button className="btn btn-ghost icon-btn h-7 w-7" onClick={() => shift(-1)}><ChevronDown size={15} className="rotate-90" /></button>
-        <button className="btn btn-ghost icon-btn h-7 w-7" onClick={() => shift(1)}><ChevronDown size={15} className="-rotate-90" /></button>
-      </div>
-      <div className="muted grid grid-cols-7 text-center text-[11.5px]">
-        {'一二三四五六日'.split('').map((d) => <div key={d} className="py-1">{d}</div>)}
-      </div>
-      <div className="grid grid-cols-7 gap-y-0.5 text-center text-[13px]">
-        {cells.map((d, i) => (
-          <div key={i} className="flex h-[32px] items-center justify-center">
-            {d ? <span className={`flex size-[26px] items-center justify-center rounded-full ${isToday(d) ? 'bg-accent font-semibold text-white' : i % 7 >= 5 ? 'muted' : ''}`}>{d}</span> : null}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-export function TodoTeaser({ onOpen }) {
-  return (
-    <div className="panel flex flex-1 flex-col items-center justify-center rounded-2xl px-6 py-8 text-center">
-      <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-accent-soft text-accent"><ListTodo size={22} /></div>
-      <div className="text-[14px] font-medium">待办和日历</div>
-      <div className="muted mt-1 text-[12.5px] leading-relaxed">邮件转待办、截止日、节点和提醒，下一版加上</div>
-      {onOpen ? <button className="link mt-3" onClick={onOpen}>看看</button> : null}
-    </div>
-  );
-}

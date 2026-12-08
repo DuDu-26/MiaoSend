@@ -5,7 +5,11 @@ import {
   Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
-import { MailList, MiniMonth, Reader, Sidebar, TodoTeaser } from './views/Mail.jsx';
+import { MailList, Reader, Sidebar } from './views/Mail.jsx';
+import { MiniMonth, PlanView, TodoEditor, TodoPanel } from './views/Plan.jsx';
+import Compose, { emptyDraft } from './views/Compose.jsx';
+import { useTodos } from './todo/useTodos.js';
+import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
 import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
@@ -40,6 +44,12 @@ export default function App() {
   const [view, setView] = useState(PREVIEW.get('view') || 'home');
   const [filter, setFilter] = useState('today');
   const [selected, setSelected] = useState(null);
+  const [folder, setFolder] = useState('inbox');
+  const [draft, setDraft] = useState(emptyDraft);
+  const [editing, setEditing] = useState(null); // 正在编辑的待办
+  const [planDay, setPlanDay] = useState(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
 
   // ---------- 发送 ----------
   // 生成主题和正文：写了文字就用文字当正文；只发文字时主题取第一行
@@ -148,7 +158,11 @@ export default function App() {
       drop: async (paths) => {
         setDragging(false);
         if (phaseRef.current === 'sending') { toast.info('正在发送中，请稍候再拖入'); return; }
-        if (paths.length) addFiles(await window.api.fileInfo(paths));
+        if (!paths.length) return;
+        const list = await window.api.fileInfo(paths);
+        // 写信页：拖进来的文件当附件
+        if (viewRef.current === 'compose') { addAttachments(list); return; }
+        addFiles(list);
       },
     });
   }, [addFiles]);
@@ -175,6 +189,11 @@ export default function App() {
     const list = files, typed = textRef.current;
     if (await doSend(list, typed, false)) { setFiles([]); setText(''); }
   };
+  function addAttachments(list) {
+    const valid = list.filter((f) => !f.isDir);
+    if (valid.length < list.length) toast.info('文件夹不能直接当附件，请先压缩成 zip');
+    setDraft((d) => ({ ...d, files: [...d.files, ...valid.filter((f) => !d.files.some((x) => x.path === f.path))] }));
+  }
   const pick = async () => { if (phase !== 'sending') addFiles(await window.api.pickFiles()); };
 
   // 第一次点关闭时询问：缩到托盘还是退出
@@ -194,7 +213,17 @@ export default function App() {
   useEffect(() => { if (cfg && !settingsOpen) applyTheme(cfg.themeColor); }, [cfg?.themeColor, settingsOpen]);
   useEffect(() => { if (cfg && !settingsOpen) applyMode(cfg.appearance); }, [cfg?.appearance, settingsOpen]);
 
-  const inbox = useInbox(cfg);
+  const inbox = useInbox(cfg, 'inbox');
+  const sent = useInbox(cfg, 'sent', view === 'mail' && folder === 'sent');
+  const todoApi = useTodos({ onOpen: (t) => setEditing({ ...t, _exists: true }) });
+  const { todos } = todoApi;
+  const todoOf = (m) => (m.messageId ? todos.find((t) => t.mail?.messageId === m.messageId) : null);
+  const contacts = (() => {
+    const map = new Map();
+    for (const r of cfg?.recipients || []) if (r.address) map.set(r.address.toLowerCase(), { name: r.name, address: r.address });
+    for (const m of inbox.items) if (m.fromAddr && !map.has(m.fromAddr.toLowerCase())) map.set(m.fromAddr.toLowerCase(), { name: m.fromName !== m.fromAddr ? m.fromName : '', address: m.fromAddr });
+    return [...map.values()];
+  })();
   useEffect(() => {
     // 预览用：?view=mail 时自动选中第一封
     if (PREVIEW.get('view') === 'mail' && !selected && inbox.items.length) setSelected(inbox.items[0].uid);
@@ -229,9 +258,31 @@ export default function App() {
       onRecipients={() => setView('send')}
     />
   );
-  const goFilter = (id) => { setFilter(id); if (view === 'plan' || view === 'send') setView('home'); };
-  const openMail = (m) => { setSelected(m.uid); setView('mail'); };
-  const sidebar = <Sidebar inbox={inbox} filter={filter} onFilter={goFilter} page={view} onPage={setView} onSettings={() => openSettings('inbox')} />;
+  const goFilter = (id) => { setFilter(id); setFolder('inbox'); if (view !== 'home' && view !== 'mail') setView('home'); else if (folder === 'sent') setView('home'); };
+  const openMail = (m) => { setFolder('inbox'); setSelected(m.uid); setView('mail'); };
+  const box = folder === 'sent' ? sent : inbox;
+  const openTodoFromMail = (detail, existing) => {
+    if (existing) { setEditing({ ...existing, _exists: true }); return; }
+    const m = detail.meta;
+    setEditing(newTodo({
+      title: cleanSubject(m.subject),
+      ddl: guessDdl(m.subject + '\n' + (detail.text || '')),
+      note: (detail.text || '').trim().slice(0, 200),
+      mail: { uid: m.uid, messageId: m.messageId, subject: m.subject, from: m.fromName || m.fromAddr, folder },
+    }));
+  };
+  const openLinkedMail = (mail) => {
+    setEditing(null);
+    const hit = inbox.items.find((x) => x.messageId === mail.messageId) || inbox.items.find((x) => x.uid === mail.uid);
+    if (!hit) { toast.info('这封邮件已不在最近的收件箱里'); return; }
+    setFolder('inbox'); setFilter('all'); setSelected(hit.uid); setView('mail');
+  };
+  const openCompose = () => setView('compose');
+  const sidebar = (
+    <Sidebar inbox={inbox} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
+      onSent={() => { setFolder('sent'); setSelected(null); setView('mail'); }} onPage={(p) => { setPlanDay(null); setView(p); }}
+      onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} />
+  );
 
   return (
     <div className="flex h-full flex-col" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
@@ -358,33 +409,41 @@ export default function App() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-2 pb-2 pr-2">
-          {sidebar}
+          {view !== 'plan' ? sidebar : null}
           {view === 'home' && (
             <>
               <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide onExpand={() => setView('mail')} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
               </div>
               <div className="flex w-[300px] shrink-0 flex-col gap-2">
-                <MiniMonth onOpen={() => setView('plan')} />
-                <TodoTeaser />
+                <MiniMonth todos={todos} onOpen={() => { setPlanDay(null); setView('plan'); }} onDay={(d) => { setPlanDay(d); setView('plan'); }} />
+                <TodoPanel todos={todos} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} onAll={() => setView('plan')} />
               </div>
             </>
           )}
           {view === 'mail' && (
             <>
               <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={inbox} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} onSettings={() => openSettings('inbox')} />
               </div>
-              <Reader uid={selected} inbox={inbox} cfg={cfg} onSent={(h) => h && setHistory(h)} />
+              <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)}
+                onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
             </>
           )}
           {view === 'plan' && (
-            <div className="flex min-w-0 flex-1 flex-col"><TodoTeaser /></div>
+            <PlanView todos={todos} focusDay={planDay} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} />
+          )}
+          {view === 'compose' && (
+            <Compose draft={draft} setDraft={setDraft} cfg={cfg} contacts={contacts}
+              onPickFiles={async () => addAttachments(await window.api.pickFiles())}
+              onClose={() => setView('home')}
+              onSent={(h) => { if (h) setHistory(h); setDraft(emptyDraft()); setView('home'); if (cfg.inboxEnabled) setTimeout(() => sent.sync(), 1500); }} />
           )}
         </div>
       )}
 
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} />
+      <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
       <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />

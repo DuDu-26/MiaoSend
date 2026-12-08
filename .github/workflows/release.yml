@@ -123,7 +123,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends build-essential pkg-config curl ca-certificates git file \
-            libwebkit2gtk-4.0-dev libgtk-3-dev libappindicator3-dev librsvg2-dev libssl-dev libsoup2.4-dev
+            libwebkit2gtk-4.0-dev libgtk-3-dev libappindicator3-dev librsvg2-dev libssl-dev libsoup2.4-dev libdbus-1-dev
 
       - uses: actions/checkout@v4
 
