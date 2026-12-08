@@ -2,7 +2,7 @@
 # 界面（../src）和发信核心（../mailcore）与 Windows 版共用。需在 Ubuntu 20.04（glibc 2.31）环境里构建。
 [package]
 name = "miaosend"
-version = "1.8.0"
+version = "1.9.0"
 edition = "2021"
 publish = false
 
@@ -11,7 +11,7 @@ tauri-build = { version = "1.5", features = [] }
 
 [dependencies]
 mailcore = { path = "../mailcore" }
-tauri = { version = "1.8", features = ["system-tray", "dialog-open", "devtools"] }
+tauri = { version = "1.8", features = ["system-tray", "dialog-open", "dialog-save", "devtools"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

@@ -1,6 +1,6 @@
 [package]
 name = "file-quick-mail"
-version = "1.8.0"
+version = "1.9.0"
 description = "妙传"
 edition = "2021"
 

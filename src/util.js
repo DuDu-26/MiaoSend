@@ -55,3 +55,43 @@ export function applyMode(mode) {
 export function applyTheme(id) {
   document.documentElement.style.setProperty('--accent', themeHex(id));
 }
+
+// ---------- 收件箱 ----------
+const AV_COLORS = ['#3071e1', '#8a63d2', '#14a085', '#ee8a2e', '#e0628c', '#0ea5e9', '#64748b'];
+export const avatarColor = (s = '') => AV_COLORS[[...s].reduce((a, ch) => a + ch.charCodeAt(0), 0) % AV_COLORS.length];
+const p2 = (n) => String(n).padStart(2, '0');
+export const startOfDay = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
+/** 列表里的时间：今天显示 09:42，昨天显示“昨天”，更早显示“12月6日” */
+export function mailTime(ts) {
+  const d = new Date(ts * 1000);
+  const today = startOfDay();
+  if (ts >= today) return `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  if (ts >= today - 86400) return '昨天';
+  if (d.getFullYear() !== new Date().getFullYear()) return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+export function fullTime(ts) {
+  const d = new Date(ts * 1000);
+  const w = '日一二三四五六'[d.getDay()];
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 周${w} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+export function dayGroup(ts) {
+  const today = startOfDay();
+  if (ts >= today) return '今天';
+  if (ts >= today - 86400) return '昨天';
+  if (ts >= today - 6 * 86400) return '本周早些时候';
+  return '更早';
+}
+export const FILTERS = [
+  { id: 'today', name: '今日', days: 1 },
+  { id: '3d', name: '近三日', days: 3 },
+  { id: '7d', name: '近一周', days: 7 },
+  { id: 'all', name: '全部', days: 0 },
+];
+export function filterMails(items, filter, query = '', unreadOnly = false) {
+  const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
+  const from = f.days ? startOfDay() - (f.days - 1) * 86400 : 0;
+  const q = query.trim().toLowerCase();
+  return items.filter((m) => m.ts >= from && (!unreadOnly || !m.seen) && (!q || [m.subject, m.fromName, m.fromAddr, m.snippet, ...(m.attachments || [])].join(' ').toLowerCase().includes(q)));
+}
+export const senderLabel = (m) => m.fromName || m.fromAddr || '（未知发件人）';

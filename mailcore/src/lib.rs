@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::time::Duration;
 
+pub mod inbox;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Recipient {
@@ -48,6 +50,14 @@ pub struct Config {
     pub close_action: String,
     /// 外观：system（跟随系统）| light | dark
     pub appearance: String,
+    /// 收信（IMAP）服务器，留空时用发信服务器的地址
+    pub imap_host: String,
+    pub imap_port: u16,
+    pub imap_security: String, // none | starttls | ssl
+    /// 收件箱同步最近多少天
+    pub inbox_days: u32,
+    /// 是否启用收信
+    pub inbox_enabled: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -69,6 +79,11 @@ impl Default for Config {
             theme_color: "blue".into(),
             close_action: "ask".into(),
             appearance: "system".into(),
+            imap_host: String::new(),
+            imap_port: 993,
+            imap_security: "ssl".into(),
+            inbox_days: 60,
+            inbox_enabled: true,
         }
     }
 }
@@ -261,6 +276,18 @@ pub struct SendResult {
 }
 
 pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject: &str, body: &str) -> Result<SendResult, String> {
+    send_ex(cfg, files, recipients, &[], subject, body, None)
+}
+
+/// 回复时带上的信头
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ReplyTo {
+    pub in_reply_to: String,
+    pub references: String,
+}
+
+pub fn send_ex(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], cc: &[Recipient], subject: &str, body: &str, reply: Option<&ReplyTo>) -> Result<SendResult, String> {
     if cfg.smtp_host.trim().is_empty() || cfg.from_address.trim().is_empty() {
         return Err("请先在设置里填写服务器和发件地址".into());
     }
@@ -276,6 +303,18 @@ pub fn send(cfg: &Config, files: &[FileInfo], recipients: &[Recipient], subject:
         .user_agent("MiaoSend 1.7".into());
     for r in recipients {
         builder = builder.to(mailbox(&r.name, &r.address)?);
+    }
+    for r in cc {
+        builder = builder.cc(mailbox(&r.name, &r.address)?);
+    }
+    if let Some(rp) = reply {
+        let id = rp.in_reply_to.trim();
+        if !id.is_empty() {
+            let id = format!("<{}>", id.trim_matches(|c| c == '<' || c == '>'));
+            builder = builder.in_reply_to(id.clone());
+            let refs = if rp.references.trim().is_empty() { id } else { rp.references.trim().to_string() };
+            builder = builder.references(refs);
+        }
     }
     // 只发文字：普通纯文本邮件，不带附件结构
     if files.is_empty() {

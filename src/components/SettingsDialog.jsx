@@ -11,12 +11,19 @@ const SECURITY = [
   { id: 'starttls', name: 'STARTTLS', port: 587 },
   { id: 'ssl', name: 'SSL', port: 465 },
 ];
+const IMAP_SECURITY = [
+  { id: 'ssl', name: 'SSL', port: 993 },
+  { id: 'starttls', name: 'STARTTLS', port: 143 },
+  { id: 'none', name: '无加密', port: 143 },
+];
+const INBOX_DAYS = [30, 60, 90, 180];
 const PLACEHOLDERS = ['{文件名}', '{文件数}', '{总大小}', '{日期}', '{时间}', '{计算机}', '{用户}'];
 
 export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave }) {
   const [d, setD] = useState(cfg);
   const [showPass, setShowPass] = useState(false);
   const [test, setTest] = useState(null); // null | 'loading' | {ok, error}
+  const [itest, setItest] = useState(null);
   const [focusField, setFocusField] = useState('body');
   const [autostart, setAutostart] = useState(false);
   useEffect(() => { if (open) window.api.getAutostart?.().then(setAutostart); }, [open]);
@@ -24,7 +31,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     try { setAutostart(await window.api.setAutostart(v)); } catch (e) { toast.error(String(e)); }
   }
 
-  useEffect(() => { if (open) { setD({ ...cfg, recipients: cfg.recipients.map((r) => ({ ...r })) }); setTest(null); } }, [open]);
+  useEffect(() => { if (open) { setD({ ...cfg, recipients: cfg.recipients.map((r) => ({ ...r })) }); setTest(null); setItest(null); } }, [open]);
   if (!d) return null;
   const set = (k, v) => setD((p) => ({ ...p, [k]: v }));
   const setR = (i, k, v) => setD((p) => ({ ...p, recipients: p.recipients.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
@@ -46,7 +53,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     }
     let fromAddress = d.fromAddress.trim();
     if (!fromAddress && d.userName.includes('@')) fromAddress = d.userName.trim();
-    await onSave({ ...d, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
+    await onSave({ ...d, imapHost: (d.imapHost || '').trim(), imapPort: Number(d.imapPort) || 993, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
     toast.success('设置已保存');
     onOpenChange(false);
   }
@@ -67,6 +74,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
 
   const tabs = [
     ['server', '服务器'],
+    ['inbox', '收信'],
     ['recipients', '收件人'],
     ['template', '模板'],
     ['look', '外观'],
@@ -86,7 +94,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-5 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
+        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-6 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -160,6 +168,62 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
               </motion.div>
             )}
           </AnimatePresence>
+        </Tabs.Content>
+
+        <Tabs.Content value="inbox" className="space-y-4 outline-none">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[12px] bg-[var(--panel-2)] px-4 py-3 text-[14px]">
+            <span>在主界面收邮件</span>
+            <Switch checked={d.inboxEnabled} onCheckedChange={(v) => set('inboxEnabled', v)} />
+          </label>
+          <div className={`space-y-4 transition-opacity ${d.inboxEnabled ? '' : 'pointer-events-none opacity-45'}`}>
+            <div className="grid grid-cols-[1fr_96px] gap-3">
+              <div>
+                <Label htmlFor="ihost" hint="留空则和发信服务器相同">IMAP 服务器</Label>
+                <input id="ihost" className="field" value={d.imapHost} onChange={(e) => set('imapHost', e.target.value)} placeholder={d.smtpHost || 'mail.company.com'} />
+              </div>
+              <div>
+                <Label htmlFor="iport">端口</Label>
+                <input id="iport" className="field" inputMode="numeric" value={d.imapPort} onChange={(e) => set('imapPort', e.target.value.replace(/\D/g, ''))} />
+              </div>
+            </div>
+            <div>
+              <Label>加密方式</Label>
+              <div className="grid grid-cols-3 gap-1 rounded-[12px] bg-[var(--panel-2)] p-1">
+                {IMAP_SECURITY.map((s) => (
+                  <button key={s.id} onClick={() => setD((p) => ({ ...p, imapSecurity: s.id, imapPort: [143, 993].includes(Number(p.imapPort)) ? s.port : p.imapPort }))}
+                    className={`h-8 rounded-[9px] text-[13px] font-medium transition-colors ${d.imapSecurity === s.id ? 'bg-accent text-white shadow-sm' : 'muted hover:text-[var(--text)]'}`}>
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Label>收取最近</Label>
+              <div className="grid grid-cols-4 gap-1 rounded-[12px] bg-[var(--panel-2)] p-1">
+                {INBOX_DAYS.map((n) => (
+                  <button key={n} onClick={() => set('inboxDays', n)}
+                    className={`h-8 rounded-[9px] text-[13px] font-medium transition-colors ${d.inboxDays === n ? 'bg-accent text-white shadow-sm' : 'muted hover:text-[var(--text)]'}`}>
+                    {n} 天
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="muted text-[13px]">账号和密码与“服务器”页相同</span>
+              <button className="btn btn-outline" onClick={async () => { setItest('loading'); setItest(await window.api.inboxTest(d)); }} disabled={itest === 'loading' || !(d.imapHost || d.smtpHost) || !d.userName}>
+                {itest === 'loading' ? <Loader2 size={15} className="animate-spin" /> : <Plug size={15} />} 测试收信
+              </button>
+            </div>
+            <AnimatePresence mode="wait">
+              {itest && itest !== 'loading' && (
+                <motion.div key={String(itest.ok)} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+                  className={`flex items-start gap-2 rounded-[10px] px-3 py-2.5 text-[13px] ${itest.ok ? 'bg-accent-soft text-accent' : 'bg-red-500/10 text-red-500'}`}>
+                  {itest.ok ? <CheckCircle2 size={16} className="mt-px shrink-0" /> : <XCircle size={16} className="mt-px shrink-0" />}
+                  <span>{itest.ok ? `登录成功，收件箱里有 ${itest.count} 封邮件` : itest.error}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </Tabs.Content>
 
         <Tabs.Content value="recipients" className="outline-none">

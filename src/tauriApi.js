@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
-import { open } from '@tauri-apps/plugin-dialog';
+import { open, save as SAVE } from '@tauri-apps/plugin-dialog';
 
 export function installTauriApi() {
   window.api = {
@@ -17,6 +17,15 @@ export function installTauriApi() {
     render: (template, files) => invoke('render', { template, files }),
     test: (cfg) => invoke('mail_test', { cfg }),
     send: (payload) => invoke('mail_send', { payload }),
+    // 收信
+    inboxCached: () => invoke('inbox_cached'),
+    inboxSync: () => invoke('inbox_sync'),
+    inboxOpen: (uid) => invoke('inbox_open', { uid }),
+    inboxFlag: (uid, flag, on) => invoke('inbox_flag', { uid, flag, on }),
+    inboxAttachment: (uid, idx, dest = null, open = true) => invoke('inbox_attachment', { uid, idx, dest, open }),
+    inboxTest: (cfg) => invoke('inbox_test', { cfg }),
+    reply: (payload) => invoke('mail_reply', { payload }),
+    pickSavePath: (name) => SAVE({ defaultPath: name, title: '保存附件' }),
     createShortcut: (place) => invoke('create_shortcut', { place }),
     openDataDir: () => invoke('open_data_dir'),
     quit: () => invoke('quit'),

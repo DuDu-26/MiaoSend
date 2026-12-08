@@ -1,7 +1,7 @@
 import { extColor } from '../util.js';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { MessageSquareText, X } from 'lucide-react';
+import { FileText, MessageSquareText, X } from 'lucide-react';
 
 export function Switch({ checked, onCheckedChange, id }) {
   return (
@@ -58,6 +58,13 @@ export function TextBadge({ size = 36 }) {
 
 export function FileBadge({ name, size = 36 }) {
   const [color, ext] = extColor(name);
+  if (size < 24) {
+    return (
+      <div className="flex shrink-0 items-center justify-center rounded-[5px] text-white" style={{ width: size, height: size, background: color }}>
+        <FileText size={size * 0.62} strokeWidth={2.2} />
+      </div>
+    );
+  }
   return (
     <div
       className="flex shrink-0 items-center justify-center rounded-[10px] font-bold uppercase tracking-wide text-white"

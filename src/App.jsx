@@ -2,8 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
-  Check, CheckCircle2, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2,
+  Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo,
 } from 'lucide-react';
+import QuickSend from './components/QuickSend.jsx';
+import { MailList, MiniMonth, Reader, Sidebar, TodoTeaser } from './views/Mail.jsx';
+import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
@@ -33,6 +36,10 @@ export default function App() {
   const textRef = useRef('');
   textRef.current = text;
   const dragDepth = useRef(0);
+  // 页面：home（主界面：邮件 + 月历待办）| mail（三栏邮箱）| plan（待办日历）| send（完整发送页）
+  const [view, setView] = useState(PREVIEW.get('view') || 'home');
+  const [filter, setFilter] = useState('today');
+  const [selected, setSelected] = useState(null);
 
   // ---------- 发送 ----------
   // 生成主题和正文：写了文字就用文字当正文；只发文字时主题取第一行
@@ -187,6 +194,12 @@ export default function App() {
   useEffect(() => { if (cfg && !settingsOpen) applyTheme(cfg.themeColor); }, [cfg?.themeColor, settingsOpen]);
   useEffect(() => { if (cfg && !settingsOpen) applyMode(cfg.appearance); }, [cfg?.appearance, settingsOpen]);
 
+  const inbox = useInbox(cfg);
+  useEffect(() => {
+    // 预览用：?view=mail 时自动选中第一封
+    if (PREVIEW.get('view') === 'mail' && !selected && inbox.items.length) setSelected(inbox.items[0].uid);
+  }, [inbox.items]);
+
   if (!cfg) return null;
 
   const checked = cfg.recipients.filter((r) => r.checked);
@@ -199,118 +212,177 @@ export default function App() {
     saveCfg({ ...cfg, recipients });
   };
 
+  const quick = (
+    <QuickSend
+      text={text}
+      onText={setText}
+      files={files}
+      onClearFiles={() => setFiles([])}
+      onPick={pick}
+      onSend={sendNow}
+      onExpand={() => setView('send')}
+      dragging={dragging}
+      dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
+      sending={sending}
+      sendingNames={sendingNames}
+      recipients={cfg.recipients}
+      onRecipients={() => setView('send')}
+    />
+  );
+  const goFilter = (id) => { setFilter(id); if (view === 'plan' || view === 'send') setView('home'); };
+  const openMail = (m) => { setSelected(m.uid); setView('mail'); };
+  const sidebar = <Sidebar inbox={inbox} filter={filter} onFilter={goFilter} page={view} onPage={setView} onSettings={() => openSettings('inbox')} />;
+
   return (
     <div className="flex h-full flex-col" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
       {/* 顶栏 */}
-      <header className="flex items-center justify-between px-6 pb-3 pt-5">
-        <div className="flex items-center gap-3">
-          <img src="./logo.png" alt="" className="size-9 drop-shadow-sm" draggable={false} />
-          <div className="text-[18px] font-semibold tracking-wide">妙传</div>
+      <header className="flex h-[60px] shrink-0 items-center gap-4 pl-4 pr-3">
+        <div className="flex w-[176px] shrink-0 items-center gap-1">
+          {view !== 'home' ? (
+            <button className="btn btn-ghost h-9 gap-1 pl-1.5 pr-2.5" onClick={() => setView('home')} title="回到主界面"><ChevronLeft size={18} />主界面</button>
+          ) : (
+            <div className="flex items-center gap-2.5 pl-0.5">
+              <img src="./logo.png" alt="" className="size-8 drop-shadow-sm" draggable={false} />
+              <div className="text-[17px] font-semibold tracking-wide">妙传</div>
+            </div>
+          )}
         </div>
+        {view === 'send' ? <div className="flex-1 text-center text-[15px] font-semibold">发送文件和文字</div> : quick}
         <div className="flex items-center gap-0.5">
           <button className="btn btn-ghost icon-btn" title="发送记录" onClick={() => setHistoryOpen(true)}><History size={19} /></button>
           <button className="btn btn-ghost icon-btn" title="设置" onClick={() => openSettings('server')}><Settings size={19} /></button>
         </div>
       </header>
 
-      <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-1">
-        {/* 文字 + 文件 一体输入框 */}
-        <Composer
-          text={text}
-          onText={setText}
-          onSubmit={() => sendNow()}
-          files={files}
-          onRemove={(f) => setFiles((p) => p.filter((x) => x.path !== f.path))}
-          onPick={pick}
-          dragging={dragging}
-          dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
-          phase={phase}
-          sendingNames={sendingNames}
-        />
+      {view === 'send' ? (
+        <div className="mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col">
+        <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-3">
+          {/* 文字 + 文件 一体输入框 */}
+          <Composer
+            text={text}
+            onText={setText}
+            onSubmit={() => sendNow()}
+            files={files}
+            onRemove={(f) => setFiles((p) => p.filter((x) => x.path !== f.path))}
+            onPick={pick}
+            dragging={dragging}
+            dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
+            phase={phase}
+            sendingNames={sendingNames}
+          />
 
-        {/* 收件人 */}
-        <section>
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="section-title">收件人</h2>
-            <button className="link" onClick={() => openSettings('recipients')}>管理</button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {cfg.recipients.map((r, i) => (
-              <motion.button
-                key={r.address + i}
-                layout
-                whileTap={{ scale: 0.96 }}
-                onClick={() => toggleRecipient(i)}
-                title={r.address}
-                className={`flex h-[34px] items-center gap-1.5 rounded-full border pl-1.5 pr-3.5 text-[13px] font-medium transition-colors ${
-                  r.checked ? 'border-transparent bg-accent text-white' : 'border-[var(--line-strong)] bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--text)]'
-                }`}
-              >
-                <span className={`flex size-[22px] items-center justify-center rounded-full ${r.checked ? 'bg-white/25' : 'bg-[var(--panel-2)]'}`}>
-                  {r.checked ? <Check size={13} strokeWidth={3} /> : <span className="text-[11px] font-semibold">{recipientLabel(r).slice(0, 1)}</span>}
-                </span>
-                {recipientLabel(r)}
-              </motion.button>
-            ))}
-            <button onClick={() => openSettings('recipients')} title="添加收件人" className="muted flex size-[34px] items-center justify-center rounded-full border border-dashed border-[var(--line-strong)] hover:border-[var(--accent)] hover:text-accent">
-              <Plus size={16} />
-            </button>
-          </div>
-        </section>
-
-        {/* 最近发送 */}
-        {files.length === 0 && !text && history.length > 0 && (
+          {/* 收件人 */}
           <section>
             <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="section-title">最近发送</h2>
-              <button className="link" onClick={() => setHistoryOpen(true)}>全部</button>
+              <h2 className="section-title">收件人</h2>
+              <button className="link" onClick={() => openSettings('recipients')}>管理</button>
             </div>
-            <div className="panel overflow-hidden rounded-[16px]">
-              {history.slice(0, 4).map((h, i) => (
-                <div key={h.time + i} className="hairline flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
-                  {h.files?.length ? <FileBadge name={h.files[0].name} /> : <TextBadge />}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px]">{historyTitle(h)}</div>
-                    <div className={`mt-0.5 truncate text-[13px] ${h.ok ? 'muted' : 'text-red-500'}`} title={h.ok ? h.to.join('、') : h.error}>{h.ok ? '已发给 ' + h.to.join('、') : h.error}</div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="muted text-[12px]">{timeAgo(h.time)}</span>
-                    {h.ok ? <CheckCircle2 size={16} className="text-accent" /> : <XCircle size={16} className="text-red-500" />}
-                  </div>
-                </div>
+            <div className="flex flex-wrap gap-2">
+              {cfg.recipients.map((r, i) => (
+                <motion.button
+                  key={r.address + i}
+                  layout
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => toggleRecipient(i)}
+                  title={r.address}
+                  className={`flex h-[34px] items-center gap-1.5 rounded-full border pl-1.5 pr-3.5 text-[13px] font-medium transition-colors ${
+                    r.checked ? 'border-transparent bg-accent text-white' : 'border-[var(--line-strong)] bg-[var(--panel)] text-[var(--muted)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  <span className={`flex size-[22px] items-center justify-center rounded-full ${r.checked ? 'bg-white/25' : 'bg-[var(--panel-2)]'}`}>
+                    {r.checked ? <Check size={13} strokeWidth={3} /> : <span className="text-[11px] font-semibold">{recipientLabel(r).slice(0, 1)}</span>}
+                  </span>
+                  {recipientLabel(r)}
+                </motion.button>
               ))}
+              <button onClick={() => openSettings('recipients')} title="添加收件人" className="muted flex size-[34px] items-center justify-center rounded-full border border-dashed border-[var(--line-strong)] hover:border-[var(--accent)] hover:text-accent">
+                <Plus size={16} />
+              </button>
             </div>
           </section>
-        )}
 
-        {!ready && (
+          {/* 最近发送 */}
+          {files.length === 0 && !text && history.length > 0 && (
+            <section>
+              <div className="mb-2.5 flex items-center justify-between">
+                <h2 className="section-title">最近发送</h2>
+                <button className="link" onClick={() => setHistoryOpen(true)}>全部</button>
+              </div>
+              <div className="panel overflow-hidden rounded-[16px]">
+                {history.slice(0, 4).map((h, i) => (
+                  <div key={h.time + i} className="hairline flex items-center gap-3 border-b px-3.5 py-3 last:border-b-0">
+                    {h.files?.length ? <FileBadge name={h.files[0].name} /> : <TextBadge />}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px]">{historyTitle(h)}</div>
+                      <div className={`mt-0.5 truncate text-[13px] ${h.ok ? 'muted' : 'text-red-500'}`} title={h.ok ? h.to.join('、') : h.error}>{h.ok ? '已发给 ' + h.to.join('、') : h.error}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="muted text-[12px]">{timeAgo(h.time)}</span>
+                      {h.ok ? <CheckCircle2 size={16} className="text-accent" /> : <XCircle size={16} className="text-red-500" />}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!ready && (
+            <button
+              onClick={() => openSettings(!cfg.smtpHost || !cfg.fromAddress ? 'server' : 'recipients')}
+              className="flex items-center gap-2.5 rounded-[14px] border border-brand-orange/30 bg-brand-orange/10 px-4 py-3 text-left text-[13px] hover:bg-brand-orange/15"
+            >
+              <AlertTriangle size={16} className="shrink-0 text-brand-orange" />
+              <span className="flex-1">{!cfg.smtpHost || !cfg.fromAddress ? '先设置邮件服务器' : '先选择收件人'}</span>
+              <span className="link">去设置</span>
+            </button>
+          )}
+        </main>
+
+        {/* 底栏 */}
+        <footer className="panel mx-6 mb-3 flex items-center justify-between gap-3 rounded-2xl px-5 py-3">
+          <label className="flex cursor-pointer items-center gap-2.5 text-[14px]">
+            <Switch checked={cfg.autoSend} onCheckedChange={(v) => saveCfg({ ...cfg, autoSend: v })} />
+            拖入即发
+          </label>
           <button
-            onClick={() => openSettings(!cfg.smtpHost || !cfg.fromAddress ? 'server' : 'recipients')}
-            className="flex items-center gap-2.5 rounded-[14px] border border-brand-orange/30 bg-brand-orange/10 px-4 py-3 text-left text-[13px] hover:bg-brand-orange/15"
+            className="btn btn-primary h-10 min-w-[120px] rounded-[12px]"
+            disabled={sending || (!files.length && !text.trim())}
+            onClick={() => sendNow()}
+            title="Ctrl+Enter 也可以发送"
           >
-            <AlertTriangle size={16} className="shrink-0 text-brand-orange" />
-            <span className="flex-1">{!cfg.smtpHost || !cfg.fromAddress ? '先设置邮件服务器' : '先选择收件人'}</span>
-            <span className="link">去设置</span>
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+            {sending ? '发送中' : '发送'}
           </button>
-        )}
-      </main>
+        </footer>
 
-      {/* 底栏 */}
-      <footer className="hairline flex items-center justify-between gap-3 border-t bg-[var(--panel)] px-6 py-3.5">
-        <label className="flex cursor-pointer items-center gap-2.5 text-[14px]">
-          <Switch checked={cfg.autoSend} onCheckedChange={(v) => saveCfg({ ...cfg, autoSend: v })} />
-          拖入即发
-        </label>
-        <button
-          className="btn btn-primary h-10 min-w-[120px] rounded-[12px]"
-          disabled={sending || (!files.length && !text.trim())}
-          onClick={() => sendNow()}
-          title="Ctrl+Enter 也可以发送"
-        >
-          {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
-          {sending ? '发送中' : '发送'}
-        </button>
-      </footer>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-2 pb-2 pr-2">
+          {sidebar}
+          {view === 'home' && (
+            <>
+              <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl pt-1">
+                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide onExpand={() => setView('mail')} onSettings={() => openSettings('inbox')} />
+              </div>
+              <div className="flex w-[300px] shrink-0 flex-col gap-2">
+                <MiniMonth onOpen={() => setView('plan')} />
+                <TodoTeaser />
+              </div>
+            </>
+          )}
+          {view === 'mail' && (
+            <>
+              <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
+                <MailList inbox={inbox} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} onSettings={() => openSettings('inbox')} />
+              </div>
+              <Reader uid={selected} inbox={inbox} cfg={cfg} onSent={(h) => h && setHistory(h)} />
+            </>
+          )}
+          {view === 'plan' && (
+            <div className="flex min-w-0 flex-1 flex-col"><TodoTeaser /></div>
+          )}
+        </div>
+      )}
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />

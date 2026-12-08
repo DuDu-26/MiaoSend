@@ -1,4 +1,5 @@
-// 仅用于在浏览器里预览界面（不在 Electron 中运行时）
+// 仅用于在浏览器里预览界面（不在 Tauri 中运行时）
+import { MOCK_MAILS, mockDetail } from './inbox/mockInbox.js';
 export function installMockApi() {
   const params = new URLSearchParams(location.search);
   const scenario = params.get('s') || 'ready';
@@ -23,6 +24,7 @@ export function installMockApi() {
     timeoutSeconds: 60,
     themeColor: params.get('t') || 'blue',
     appearance: params.get('m') || 'system',
+    imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true,
     closeAction: 'ask',
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
@@ -56,6 +58,14 @@ export function installMockApi() {
     },
     test: async () => { await new Promise((r) => setTimeout(r, 700)); return { ok: true }; },
     send: async () => { await new Promise((r) => setTimeout(r, scenario === 'sending' ? 1e9 : 1200)); return { ok: true, rejected: [], history }; },
+    inboxCached: async () => ({ items: scenario === 'empty' ? [] : MOCK_MAILS, lastSync: new Date().toISOString(), ready: scenario !== 'empty' }),
+    inboxSync: async () => { await new Promise((r) => setTimeout(r, 900)); return { items: MOCK_MAILS, newCount: 0, lastSync: new Date().toISOString() }; },
+    inboxOpen: async (uid) => { await new Promise((r) => setTimeout(r, 150)); return mockDetail(uid); },
+    inboxFlag: async () => {},
+    inboxAttachment: async (uid, idx) => 'C:\\mock\\' + mockDetail(uid).attachments[idx].name,
+    inboxTest: async () => { await new Promise((r) => setTimeout(r, 600)); return { ok: true, count: 286 }; },
+    reply: async () => { await new Promise((r) => setTimeout(r, 900)); return { ok: true, history }; },
+    pickSavePath: async (n) => 'C:\\mock\\' + n,
     createShortcut: async () => ({ ok: true }),
     openDataDir: async () => {},
     quit: async () => {},

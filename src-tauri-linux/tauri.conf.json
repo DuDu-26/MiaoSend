@@ -8,15 +8,15 @@
     "withGlobalTauri": true
   },
   "tauri": {
-    "allowlist": { "all": false, "dialog": { "open": true } },
+    "allowlist": { "all": false, "dialog": { "open": true, "save": true } },
     "systemTray": { "iconPath": "../src-tauri/icons/128x128.png", "iconAsTemplate": false },
     "windows": [
       {
         "title": "妙传",
-        "width": 560,
-        "height": 760,
-        "minWidth": 460,
-        "minHeight": 600,
+        "width": 1180,
+        "height": 740,
+        "minWidth": 880,
+        "minHeight": 580,
         "fileDropEnabled": true,
         "visible": false,
         "center": true

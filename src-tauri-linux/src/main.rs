@@ -319,6 +319,8 @@ fn clear_history(app: AppHandle) -> Vec<Value> {
 }
 
 // ---------------- 托盘 / 关闭 / 开机自启 ----------------
+include!("../../shared/inbox_commands.rs");
+
 fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_window("main") {
         let _ = w.unminimize();
@@ -441,6 +443,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            inbox_cached, inbox_sync, inbox_open, inbox_flag, inbox_attachment, inbox_test, mail_reply,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir,
             clear_history, hide_to_tray, get_autostart, set_autostart, quit
         ])
