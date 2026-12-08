@@ -1,0 +1,11 @@
+import { createRoot } from 'react-dom/client';
+import '@font/400.css';
+import '@font/500.css';
+import '@font/600.css';
+import '@font/700.css';
+import '../src/index.css';
+import Mockups from './Mockups.jsx';
+const q = new URLSearchParams(location.search);
+document.documentElement.dataset.mode = q.get('mode') || 'light';
+document.documentElement.style.setProperty('--font-sans', '"Noto Sans SC", system-ui, sans-serif');
+createRoot(document.getElementById('root')).render(<Mockups v={q.get('v') || 'A'} />);
