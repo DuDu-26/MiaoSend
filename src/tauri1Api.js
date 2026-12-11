@@ -36,6 +36,12 @@ export function installTauri1Api() {
     storeGet: (name) => invoke('store_get', { name }),
     storeSet: (name, value) => invoke('store_set', { name, value }),
     showWindow: () => invoke('show_window'),
+    // 内外网待办同步
+    todoSyncMark: (changed, deleted) => invoke('todo_sync_mark', { changed, deleted }),
+    todoSyncStatus: () => invoke('todo_sync_status'),
+    todoSyncTick: (force = false) => invoke('todo_sync_tick', { force }),
+    todoSyncPull: () => invoke('todo_sync_pull'),
+    todoSyncAck: (uids, tombs, count) => invoke('todo_sync_ack', { uids, tombs, count }),
     notify: async (title, body) => {
       try {
         let ok = await T.notification.isPermissionGranted();

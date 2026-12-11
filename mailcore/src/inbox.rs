@@ -47,6 +47,9 @@ pub struct MailMeta {
     pub message_id: String,
     /// 存放目录（相对于根目录）
     pub path: String,
+    /// 待办同步邮件（不在列表里显示）；sync_done = 已经导入过
+    pub sync: bool,
+    pub sync_done: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -359,14 +362,16 @@ pub struct SyncResult {
     pub pending: usize,
 }
 
-fn pending_of(idx: &Index) -> usize { idx.items.iter().filter(|m| m.partial && m.size <= AUTO_FETCH_MAX).count() }
+fn pending_of(idx: &Index) -> usize { idx.items.iter().filter(|m| m.partial && !m.sync && m.size <= AUTO_FETCH_MAX).count() }
+/// 给界面的列表：去掉待办同步邮件
+fn visible(items: &[MailMeta]) -> Vec<MailMeta> { items.iter().filter(|m| !m.sync).cloned().collect() }
 
 /// 本地缓存的邮件列表（不联网）
 pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
     let idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
-    SyncResult { pending: if ok { pending_of(&idx) } else { 0 }, items: if ok { idx.items } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() } }
+    SyncResult { pending: if ok { pending_of(&idx) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() } }
 }
 
 /// 同步列表：已有的刷新已读状态，新邮件只下信头（很快），正文由 prefetch 在后台补
@@ -420,8 +425,13 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
             let ts = f.internal_date().map(|d| d.timestamp()).unwrap_or(0);
             let mut m = meta_from(u, h, f.size.unwrap_or(0), true, ts);
             apply_flags(&mut m, f.flags());
+            if folder_key(folder) == "inbox" && crate::todosync::is_sync_subject(&m.subject) {
+                m.sync = true;
+                m.partial = false;
+            } else {
+                added += 1;
+            }
             idx.items.push(m);
-            added += 1;
         }
     }
     let _ = s.logout();
@@ -429,7 +439,7 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     idx.last_sync = chrono::Local::now().to_rfc3339();
     save_index(&root, folder, &idx)?;
     let new_count = if known.is_empty() || folder_key(folder) == "sent" { 0 } else { added };
-    Ok(SyncResult { pending: pending_of(&idx), items: idx.items, new_count, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx), items: visible(&idx.items), new_count, last_sync: idx.last_sync })
 }
 
 /// 后台补下载正文（从新到旧，每次一小批）
@@ -437,7 +447,7 @@ pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, folder);
-    let todo: Vec<u32> = idx.items.iter().filter(|m| m.partial && m.size <= AUTO_FETCH_MAX).take(PREFETCH_BATCH).map(|m| m.uid).collect();
+    let todo: Vec<u32> = idx.items.iter().filter(|m| m.partial && !m.sync && m.size <= AUTO_FETCH_MAX).take(PREFETCH_BATCH).map(|m| m.uid).collect();
     if !todo.is_empty() {
         let mut s = connect(cfg)?;
         let mailbox = mailbox_for(&mut s, &mut idx, folder)?;
@@ -456,7 +466,7 @@ pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
         for m in idx.items.iter_mut().filter(|m| todo.contains(&m.uid) && !got.contains(&m.uid)) { m.size = AUTO_FETCH_MAX + 1; }
         save_index(&root, folder, &idx)?;
     }
-    Ok(SyncResult { pending: pending_of(&idx), items: idx.items, new_count: 0, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync })
 }
 
 fn fill_from_raw(root: &Path, m: &mut MailMeta, folder: &str, raw: &[u8]) -> Result<(), String> {
@@ -662,4 +672,51 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
         if e.file_type()?.is_dir() { copy_dir(&e.path(), &target)?; } else { std::fs::copy(e.path(), target)?; }
     }
     Ok(())
+}
+
+// ---------------- 待办同步邮件 ----------------
+/// 收件箱里还没导入的同步邮件：下载、解密，返回 (uid 列表, 解出来的内容)。口令不对的直接标成已处理
+pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
+    if !crate::todosync::ready(cfg) { return Ok((vec![], vec![])); }
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = mail_root(data, cfg);
+    let mut idx = load_index(&root, "inbox");
+    if idx.account != account_key(cfg) { return Ok((vec![], vec![])); }
+    let todo: Vec<u32> = idx.items.iter().filter(|m| m.sync && !m.sync_done).map(|m| m.uid).collect();
+    if todo.is_empty() { return Ok((vec![], vec![])); }
+    let mut s = connect(cfg)?;
+    s.select("INBOX").map_err(|e| format!("打开收件箱失败：{}", e))?;
+    let mut uids = vec![];
+    let mut out = vec![];
+    let mut bad = 0;
+    for chunk in todo.chunks(50) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[])").map_err(|e| format!("下载同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let (Some(u), Some(body)) = (f.uid, f.body()) else { continue };
+            match crate::todosync::decode(cfg, body) {
+                Some(v) => { out.push(v); uids.push(u); }
+                None => { bad += 1; if let Some(m) = idx.items.iter_mut().find(|m| m.uid == u) { m.sync_done = true; } }
+            }
+        }
+    }
+    // 处理过的同步邮件在服务器上标成已读，网页邮箱里也不显示未读
+    let seen: Vec<u32> = todo.clone();
+    let _ = s.uid_store(uid_set(&seen), "+FLAGS (\\Seen)");
+    let _ = s.logout();
+    // 服务器没给正文的也不再反复下载
+    for m in idx.items.iter_mut().filter(|m| todo.contains(&m.uid) && !uids.contains(&m.uid)) { m.sync_done = true; }
+    save_index(&root, "inbox", &idx)?;
+    if bad > 0 {
+        crate::todosync::note_received(data, 0, Some(format!("收到 {} 封同步邮件但解不开：请确认两端的同步口令一致", bad)));
+    }
+    Ok((uids, out))
+}
+
+/// 导入完成后标记
+pub fn sync_ack(data: &Path, cfg: &Config, uids: &[u32]) -> Result<(), String> {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = mail_root(data, cfg);
+    let mut idx = load_index(&root, "inbox");
+    for m in idx.items.iter_mut().filter(|m| uids.contains(&m.uid)) { m.sync_done = true; }
+    save_index(&root, "inbox", &idx)
 }

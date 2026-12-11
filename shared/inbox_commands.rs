@@ -140,3 +140,50 @@ fn store_set(app: AppHandle, name: String, value: Value) -> Result<(), String> {
 /// 提醒到点时把窗口叫出来（托盘里也能看到）
 #[tauri::command]
 fn show_window(app: AppHandle) { show_main(&app); }
+
+// ---------------- 内外网待办同步 ----------------
+#[tauri::command]
+fn todo_sync_mark(app: AppHandle, changed: Vec<String>, deleted: Vec<String>) -> Result<(), String> {
+    mailcore::todosync::mark(&data_dir(&app), &changed, &deleted)
+}
+
+#[tauri::command]
+fn todo_sync_status(app: AppHandle) -> Value {
+    let cfg = load_config(&app);
+    let mut v = mailcore::todosync::status(&data_dir(&app));
+    v["ready"] = json!(mailcore::todosync::ready(&cfg));
+    v
+}
+
+/// 定时调用：到时间了就把攒着的改动发出去；force 时立即发
+#[tauri::command]
+async fn todo_sync_tick(app: AppHandle, force: Option<bool>) -> Result<usize, String> {
+    let (dir, cfg) = (data_dir(&app), load_config(&app));
+    blocking(move || mailcore::todosync::flush(&dir, &cfg, force.unwrap_or(false))).await
+}
+
+/// 收件箱里新到的同步邮件，解出来交给界面合并
+#[tauri::command]
+async fn todo_sync_pull(app: AppHandle) -> Result<Value, String> {
+    let (dir, cfg) = (data_dir(&app), load_config(&app));
+    blocking(move || {
+        let (uids, batches) = mailcore::inbox::sync_pull(&dir, &cfg)?;
+        let items = mailcore::todosync::filter_incoming(&dir, batches);
+        Ok(json!({ "uids": uids, "items": items }))
+    }).await
+}
+
+/// 界面合并完成：标记这些邮件已导入，记下收到的删除
+#[tauri::command]
+fn todo_sync_ack(app: AppHandle, uids: Vec<u32>, tombs: Vec<(String, i64)>, count: usize) -> Result<(), String> {
+    let (dir, cfg) = (data_dir(&app), load_config(&app));
+    mailcore::todosync::record_tombs(&dir, &tombs)?;
+    mailcore::todosync::note_received(&dir, count, None);
+    mailcore::inbox::sync_ack(&dir, &cfg, &uids)
+}
+
+/// 退出前把还没发的改动发掉（最多等一个发信超时）
+fn todo_sync_before_exit(app: &AppHandle) {
+    let (dir, cfg) = (data_dir(app), load_config(app));
+    let _ = mailcore::todosync::flush(&dir, &cfg, true);
+}

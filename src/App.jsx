@@ -9,6 +9,7 @@ import { MailList, Reader, Sidebar } from './views/Mail.jsx';
 import { MiniMonth, PlanView, TodoEditor, TodoPanel } from './views/Plan.jsx';
 import Compose, { emptyDraft } from './views/Compose.jsx';
 import { useTodos } from './todo/useTodos.js';
+import { useTodoSync } from './todo/useTodoSync.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
 import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
@@ -132,6 +133,15 @@ export default function App() {
 
   function openSettings(tab = 'server') { setSettingsTab(tab); setSettingsOpen(true); }
 
+  // 设置里刚打开待办同步（或换了同步地址/口令）：把现有待办全部发给另一端一次
+  async function saveSettings(next) {
+    const prev = cfgRef.current || {};
+    const saved = await saveCfg(next);
+    const turnedOn = saved.todoSyncEnabled && (!prev.todoSyncEnabled || prev.todoSyncTo !== saved.todoSyncTo || prev.todoSyncKey !== saved.todoSyncKey);
+    if (turnedOn) { await todoApi.markAll(); window.api.todoSyncTick?.(true).then(() => todoSync.refresh()).catch(() => todoSync.refresh()); }
+    return saved;
+  }
+
   async function saveCfg(next) {
     const saved = await window.api.saveConfig(next);
     setCfg(saved);
@@ -217,6 +227,7 @@ export default function App() {
   const sent = useInbox(cfg, 'sent', view === 'mail' && folder === 'sent');
   const todoApi = useTodos({ onOpen: (t) => setEditing({ ...t, _exists: true }) });
   const { todos } = todoApi;
+  const todoSync = useTodoSync(cfg, todoApi, inbox);
   const todoOf = (m) => (m.messageId ? todos.find((t) => t.mail?.messageId === m.messageId) : null);
   const contacts = (() => {
     const map = new Map();
@@ -443,7 +454,7 @@ export default function App() {
       )}
 
       <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveSettings} todoSync={todoSync} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
       <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />

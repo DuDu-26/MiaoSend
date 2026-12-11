@@ -14,3 +14,6 @@ base64 = "0.22"
 imap = "2.4"
 native-tls = "0.2"
 mail-parser = { version = "0.11.9", features = ["full_encoding"] }
+aes-gcm = "0.10"
+sha2 = "0.10"
+getrandom = "0.2"

@@ -49,6 +49,7 @@ fn load_config(app: &AppHandle) -> Config {
     let raw: Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
     let mut cfg: Config = serde_json::from_value(raw.clone()).unwrap_or_default();
     cfg.password = raw.get("passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
+    cfg.todo_sync_key = raw.get("todoSyncKeyEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
     cfg
 }
 
@@ -59,6 +60,8 @@ fn save_config_file(app: &AppHandle, cfg: &Config) -> Result<(), String> {
     if let Some(o) = v.as_object_mut() {
         o.remove("password"); // 明文密码不落盘
         o.insert("passwordEnc".into(), Value::String(secret::encrypt(&cfg.password)));
+        o.remove("todoSyncKey");
+        o.insert("todoSyncKeyEnc".into(), Value::String(secret::encrypt(&cfg.todo_sync_key)));
     }
     let tmp = dir.join("config.json.tmp");
     std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| e.to_string())?;
@@ -290,7 +293,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "open" => show_main(app),
-            "quit" => app.exit(0),
+            "quit" => { todo_sync_before_exit(app); app.exit(0) }
             "devtools" => {
                 show_main(app);
                 if let Some(w) = app.get_webview_window("main") {
@@ -315,6 +318,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 #[tauri::command]
 fn quit(app: AppHandle) {
+    todo_sync_before_exit(&app);
     app.exit(0);
 }
 
@@ -363,7 +367,7 @@ pub fn run() {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let app = window.app_handle();
                 match load_config(app).close_action.as_str() {
-                    "quit" => app.exit(0),
+                    "quit" => { todo_sync_before_exit(app); app.exit(0) }
                     "tray" => {
                         api.prevent_close();
                         let _ = window.hide();
@@ -378,6 +382,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_move, open_folder, mail_reply, store_get, store_set, show_window,
+            todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history,
             hide_to_tray, get_autostart, set_autostart, quit
         ])

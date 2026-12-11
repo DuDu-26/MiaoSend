@@ -13,6 +13,7 @@ use std::path::Path;
 use std::time::Duration;
 
 pub mod inbox;
+pub mod todosync;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -60,6 +61,11 @@ pub struct Config {
     pub inbox_enabled: bool,
     /// 邮件存放位置，留空时放在数据目录的 mail 下
     pub mail_dir: String,
+    /// 内外网待办同步：开关、同步邮件发到哪个地址、共享口令（明文只在内存，落盘由上层加密）、改动后静默多少分钟再发
+    pub todo_sync_enabled: bool,
+    pub todo_sync_to: String,
+    pub todo_sync_key: String,
+    pub todo_sync_delay: u32,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -87,6 +93,10 @@ impl Default for Config {
             inbox_days: 60,
             inbox_enabled: true,
             mail_dir: String::new(),
+            todo_sync_enabled: false,
+            todo_sync_to: String::new(),
+            todo_sync_key: String::new(),
+            todo_sync_delay: 5,
         }
     }
 }
