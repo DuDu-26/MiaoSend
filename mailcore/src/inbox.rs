@@ -148,12 +148,17 @@ fn connect(cfg: &Config) -> Result<Session, String> {
     if !greeted {
         c.read_greeting().map_err(|e| explain(&e.to_string()))?;
     }
-    c.login(cfg.user_name.trim(), &cfg.password).map_err(|(e, _)| {
+    let mut s = c.login(cfg.user_name.trim(), &cfg.password).map_err(|(e, _)| {
         let m = e.to_string();
         if matches!(e, imap::Error::No(_) | imap::Error::Bad(_)) {
             format!("收信登录失败：请检查账号和客户端专用密码，并确认邮箱已开启 IMAP（服务器：{}）", m)
         } else { explain(&m) }
-    })
+    })?;
+    // 163/126 等网易邮箱要求客户端先报身份（IMAP ID），否则选文件夹时报 Unsafe Login；不支持的服务器忽略
+    if host.ends_with("163.com") || host.ends_with("126.com") || host.ends_with("yeah.net") || host.ends_with("188.com") {
+        let _ = s.run_command_and_check_ok("ID (\"name\" \"MiaoSend\" \"version\" \"2\" \"vendor\" \"MiaoSend\")");
+    }
+    Ok(s)
 }
 
 fn read_line(s: &mut TcpStream) -> Result<String, String> {
@@ -678,6 +683,7 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 /// 收件箱里还没导入的同步邮件：下载、解密，返回 (uid 列表, 解出来的内容)。口令不对的直接标成已处理
 pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
     if !crate::todosync::ready(cfg) { return Ok((vec![], vec![])); }
+    if cfg.todo_sync_recv.custom { return sync_pull_custom(data, cfg); }
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, "inbox");
@@ -712,8 +718,57 @@ pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json:
     Ok((uids, out))
 }
 
+/// 单独的同步收信邮箱：只看上次之后的新邮件，挑出同步邮件解开。返回的 uid 是看过的全部邮件，确认后游标移到最大的那封
+fn sync_pull_custom(data: &Path, main: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
+    let cfg = main.sync_recv_config();
+    let account = account_key(&cfg);
+    let (acc, validity, last) = crate::todosync::recv_cursor(data);
+    let mut s = connect(&cfg)?;
+    let mb = s.select("INBOX").map_err(|e| format!("打开同步收信邮箱失败：{}", e))?;
+    let v = mb.uid_validity.unwrap_or(0);
+    let fresh = acc != account || validity != v;
+    let mut uids: Vec<u32> = if fresh {
+        let since = (chrono::Local::now() - chrono::Duration::days(30)).format("%d-%b-%Y").to_string();
+        s.uid_search(format!("SINCE {}", since)).map_err(|e| format!("读取同步邮件失败：{}", e))?.into_iter().collect()
+    } else {
+        s.uid_search(format!("UID {}:*", last + 1)).map_err(|e| format!("读取同步邮件失败：{}", e))?.into_iter().filter(|u| *u > last).collect()
+    };
+    uids.sort_unstable();
+    if fresh { crate::todosync::set_recv_cursor(data, &account, v, 0); }
+    let mut sync_uids = vec![];
+    for chunk in uids.chunks(100) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[HEADER])").map_err(|e| format!("读取同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let (Some(u), Some(h)) = (f.uid, f.header()) else { continue };
+            if crate::todosync::is_sync_subject(&meta_from(u, h, 0, true, 0).subject) { sync_uids.push(u); }
+        }
+    }
+    let mut out = vec![];
+    let mut bad = 0;
+    for chunk in sync_uids.chunks(50) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[])").map_err(|e| format!("下载同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let Some(body) = f.body() else { continue };
+            match crate::todosync::decode(main, body) { Some(v) => out.push(v), None => bad += 1 }
+        }
+    }
+    if !sync_uids.is_empty() { let _ = s.uid_store(uid_set(&sync_uids), "+FLAGS (\\Seen)"); }
+    let _ = s.logout();
+    if bad > 0 {
+        crate::todosync::note_received(data, 0, Some(format!("收到 {} 封同步邮件但解不开：请确认两端的同步口令一致", bad)));
+    }
+    Ok((uids, out))
+}
+
 /// 导入完成后标记
 pub fn sync_ack(data: &Path, cfg: &Config, uids: &[u32]) -> Result<(), String> {
+    if cfg.todo_sync_recv.custom {
+        if let Some(max) = uids.iter().copied().max() {
+            let (acc, v, last) = crate::todosync::recv_cursor(data);
+            if max > last { crate::todosync::set_recv_cursor(data, &acc, v, max); }
+        }
+        return Ok(());
+    }
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, "inbox");

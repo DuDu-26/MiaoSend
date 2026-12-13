@@ -26,6 +26,9 @@ export function installMockApi() {
     appearance: params.get('m') || 'system',
     imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true, mailDir: '',
     closeAction: 'ask',
+    todoSyncEnabled: params.get('sync') === '1', todoSyncTo: 'me@top.example.com', todoSyncKey: '', todoSyncDelay: 5,
+    todoSyncSend: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
+    todoSyncRecv: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
   const now = Date.now();

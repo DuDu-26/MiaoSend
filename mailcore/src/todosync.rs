@@ -51,6 +51,10 @@ pub struct State {
     pub last_recv: i64,
     pub last_recv_count: usize,
     pub last_error: String,
+    /// 单独的同步收信邮箱：看到哪一封了
+    pub recv_account: String,
+    pub recv_validity: u32,
+    pub recv_last_uid: u32,
 }
 
 fn state_path(data: &Path) -> PathBuf { data.join("todosync.json") }
@@ -112,8 +116,14 @@ pub fn status(data: &Path) -> Value {
     })
 }
 
+/// “同步到”可以填多个，逗号、分号、空格分开
+pub fn targets(cfg: &Config) -> Vec<String> {
+    cfg.todo_sync_to.split(|c: char| c == ',' || c == '，' || c == ';' || c == '；' || c.is_whitespace())
+        .map(|s| s.trim().to_string()).filter(|s| s.contains('@')).collect()
+}
+
 pub fn ready(cfg: &Config) -> bool {
-    cfg.todo_sync_enabled && cfg.todo_sync_to.contains('@') && !cfg.todo_sync_key.is_empty()
+    cfg.todo_sync_enabled && !targets(cfg).is_empty() && !cfg.todo_sync_key.is_empty()
 }
 
 /// 该不该发了：最后一次改动后静默够 delay 分钟，或者这批改动最早的一次已经等了 30 分钟
@@ -239,12 +249,12 @@ pub fn flush(data: &Path, cfg: &Config, force: bool) -> Result<usize, String> {
     let payload = json!({ "v": 1, "device": device, "sentAt": now_ms(), "items": items });
     let sealed = seal(&cfg.todo_sync_key, serde_json::to_string(&payload).unwrap().as_bytes());
     let out = Outgoing {
-        to: vec![Recipient { name: String::new(), address: cfg.todo_sync_to.trim().to_string(), checked: true }],
+        to: targets(cfg).into_iter().map(|a| Recipient { name: String::new(), address: a, checked: true }).collect(),
         subject: format!("[{}] 妙传待办同步（{} 条）", MARK, n),
         body: body_of(&sealed),
         ..Default::default()
     };
-    let r = crate::send_mail(cfg, &out);
+    let r = crate::send_mail(&cfg.sync_send_config(), &out);
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut s = load(data);
     match r {
@@ -285,6 +295,21 @@ pub fn filter_incoming(data: &Path, batches: Vec<Value>) -> Vec<Value> {
         }
     }
     out
+}
+
+pub fn recv_cursor(data: &Path) -> (String, u32, u32) {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let s = load(data);
+    (s.recv_account, s.recv_validity, s.recv_last_uid)
+}
+
+pub fn set_recv_cursor(data: &Path, account: &str, validity: u32, last_uid: u32) {
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = load(data);
+    s.recv_account = account.to_string();
+    s.recv_validity = validity;
+    s.recv_last_uid = last_uid;
+    let _ = save(data, &s);
 }
 
 pub fn note_received(data: &Path, count: usize, error: Option<String>) {

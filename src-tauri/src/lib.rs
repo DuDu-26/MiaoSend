@@ -50,6 +50,8 @@ fn load_config(app: &AppHandle) -> Config {
     let mut cfg: Config = serde_json::from_value(raw.clone()).unwrap_or_default();
     cfg.password = raw.get("passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
     cfg.todo_sync_key = raw.get("todoSyncKeyEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
+    cfg.todo_sync_send.password = raw.pointer("/todoSyncSend/passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
+    cfg.todo_sync_recv.password = raw.pointer("/todoSyncRecv/passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
     cfg
 }
 
@@ -62,6 +64,12 @@ fn save_config_file(app: &AppHandle, cfg: &Config) -> Result<(), String> {
         o.insert("passwordEnc".into(), Value::String(secret::encrypt(&cfg.password)));
         o.remove("todoSyncKey");
         o.insert("todoSyncKeyEnc".into(), Value::String(secret::encrypt(&cfg.todo_sync_key)));
+        for (k, pw) in [("todoSyncSend", &cfg.todo_sync_send.password), ("todoSyncRecv", &cfg.todo_sync_recv.password)] {
+            if let Some(acc) = o.get_mut(k).and_then(|v| v.as_object_mut()) {
+                acc.remove("password");
+                acc.insert("passwordEnc".into(), Value::String(secret::encrypt(pw)));
+            }
+        }
     }
     let tmp = dir.join("config.json.tmp");
     std::fs::write(&tmp, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| e.to_string())?;

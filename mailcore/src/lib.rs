@@ -66,6 +66,60 @@ pub struct Config {
     pub todo_sync_to: String,
     pub todo_sync_key: String,
     pub todo_sync_delay: u32,
+    /// 同步邮件用的发信 / 收信邮箱：默认跟主账号，可以单独设置
+    pub todo_sync_send: SyncAccount,
+    pub todo_sync_recv: SyncAccount,
+}
+
+/// 单独设置的同步邮箱（custom = false 时用主账号）。发信只看 smtp_*，收信只看 imap_*
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncAccount {
+    pub custom: bool,
+    pub smtp_host: String,
+    pub smtp_port: u16,
+    pub security: String,
+    pub imap_host: String,
+    pub imap_port: u16,
+    pub imap_security: String,
+    pub user_name: String,
+    pub password: String,
+    pub from_address: String,
+}
+impl Default for SyncAccount {
+    fn default() -> Self {
+        Self { custom: false, smtp_host: String::new(), smtp_port: 25, security: "none".into(), imap_host: String::new(), imap_port: 993, imap_security: "ssl".into(), user_name: String::new(), password: String::new(), from_address: String::new() }
+    }
+}
+
+impl Config {
+    /// 发同步邮件用的配置
+    pub fn sync_send_config(&self) -> Config {
+        let a = &self.todo_sync_send;
+        if !a.custom { return self.clone(); }
+        let mut c = self.clone();
+        c.smtp_host = a.smtp_host.clone();
+        c.smtp_port = a.smtp_port;
+        c.security = a.security.clone();
+        c.user_name = a.user_name.clone();
+        c.password = a.password.clone();
+        c.from_address = if a.from_address.trim().is_empty() { a.user_name.clone() } else { a.from_address.clone() };
+        c.from_name = "妙传同步".into();
+        c
+    }
+    /// 收同步邮件用的配置（单独设置时）
+    pub fn sync_recv_config(&self) -> Config {
+        let a = &self.todo_sync_recv;
+        let mut c = self.clone();
+        c.imap_host = a.imap_host.clone();
+        c.imap_port = a.imap_port;
+        c.imap_security = a.imap_security.clone();
+        c.smtp_host = a.imap_host.clone();
+        c.user_name = a.user_name.clone();
+        c.password = a.password.clone();
+        c.mail_dir = String::new();
+        c
+    }
 }
 impl Default for Config {
     fn default() -> Self {
@@ -97,6 +151,8 @@ impl Default for Config {
             todo_sync_to: String::new(),
             todo_sync_key: String::new(),
             todo_sync_delay: 5,
+            todo_sync_send: SyncAccount::default(),
+            todo_sync_recv: SyncAccount::default(),
         }
     }
 }

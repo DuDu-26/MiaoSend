@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
 import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
+import SyncTab from './SyncTab.jsx';
 import { THEMES, applyMode, applyTheme, isCustomColor } from '../util.js';
 
 const SECURITY = [
@@ -19,7 +20,7 @@ const IMAP_SECURITY = [
 const INBOX_DAYS = [30, 60, 90, 180];
 const PLACEHOLDERS = ['{文件名}', '{文件数}', '{总大小}', '{日期}', '{时间}', '{计算机}', '{用户}'];
 
-export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave, mailRoot, onMailRootChanged }) {
+export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave, mailRoot, onMailRootChanged, todoSync }) {
   const [moving, setMoving] = useState(false);
   async function changeRoot(to) {
     if (to === null) return;
@@ -63,9 +64,16 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       toast.error('收件人地址格式不对', { description: bad.map((r) => r.address || r.name).join('、') });
       return;
     }
+    if (d.todoSyncEnabled && (!/@/.test(d.todoSyncTo || '') || !d.todoSyncKey)) {
+      onTabChange('sync');
+      toast.error('请填写“同步到”的邮箱和同步口令');
+      return;
+    }
+    const acc = (a, smtpDef, imapDef) => a ? { ...a, smtpHost: (a.smtpHost || '').trim(), imapHost: (a.imapHost || '').trim(), userName: (a.userName || '').trim(), fromAddress: (a.fromAddress || '').trim(), smtpPort: Number(a.smtpPort) || smtpDef, imapPort: Number(a.imapPort) || imapDef } : a;
+    const syncPart = { todoSyncTo: (d.todoSyncTo || '').trim(), todoSyncSend: acc(d.todoSyncSend, 25, 993), todoSyncRecv: acc(d.todoSyncRecv, 25, 993) };
     let fromAddress = d.fromAddress.trim();
     if (!fromAddress && d.userName.includes('@')) fromAddress = d.userName.trim();
-    await onSave({ ...d, imapHost: (d.imapHost || '').trim(), imapPort: Number(d.imapPort) || 993, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
+    await onSave({ ...d, ...syncPart, imapHost: (d.imapHost || '').trim(), imapPort: Number(d.imapPort) || 993, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
     toast.success('设置已保存');
     onOpenChange(false);
   }
@@ -89,6 +97,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     ['inbox', '收信'],
     ['recipients', '收件人'],
     ['template', '模板'],
+    ['sync', '同步'],
     ['look', '外观'],
     ['more', '其他'],
   ];
@@ -106,7 +115,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-6 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
+        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-7 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -285,6 +294,10 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
               <button key={p} onClick={() => insertPlaceholder(p)} title="插入" className="rounded-[8px] bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent transition hover:brightness-95">{p}</button>
             ))}
           </div>
+        </Tabs.Content>
+
+        <Tabs.Content value="sync" className="outline-none">
+          <SyncTab d={d} set={set} open={open} todoSync={todoSync} />
         </Tabs.Content>
 
         <Tabs.Content value="look" className="outline-none">

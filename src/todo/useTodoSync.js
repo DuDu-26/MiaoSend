@@ -48,13 +48,22 @@ export function useTodoSync(cfg, todoApi, inbox) {
     pull().catch(() => {});
   }, [on, todoApi.loaded, inbox.lastSync, pull]);
 
+  // 单独设置了同步收信邮箱：自己每 5 分钟看一次
+  const custom = !!cfg?.todoSyncRecv?.custom;
+  useEffect(() => {
+    if (!on || !todoApi.loaded || !custom) return;
+    pull().catch(() => {});
+    const t = setInterval(() => pull().catch(() => {}), 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [on, todoApi.loaded, custom, pull]);
+
   /** 立即同步：先发，再收 */
   const syncNow = useCallback(async () => {
     const sent = await tick(true);
-    await inbox.sync();
+    if (!custom) await inbox.sync();
     const got = await pull();
     return { sent, got };
-  }, [tick, pull, inbox]);
+  }, [tick, pull, inbox, custom]);
 
   return { on, status, syncNow, refresh };
 }

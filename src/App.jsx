@@ -31,8 +31,8 @@ export default function App() {
   const [sendingNames, setSendingNames] = useState([]);
   const [dragging, setDragging] = useState(PREVIEW.get('drag') === '1');
   const [history, setHistory] = useState([]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState('server');
+  const [settingsOpen, setSettingsOpen] = useState(!!PREVIEW.get('settings'));
+  const [settingsTab, setSettingsTab] = useState(PREVIEW.get('settings') || 'server');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [closeAsk, setCloseAsk] = useState(false);
   const launched = useRef(false);
