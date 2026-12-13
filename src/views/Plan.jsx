@@ -5,21 +5,10 @@ import {
   Bell, Check, ChevronLeft, ChevronRight, Circle, CheckCircle2, Diamond, Flag, ListTodo, Mail, Minus, Plus, Trash2,
 } from 'lucide-react';
 import { Dialog, Label } from '../components/ui.jsx';
+import { DateDrop, DateField } from '../components/DatePicker.jsx';
 import {
-  addDays, countdown, ddlColor, dayDiff, fmtWhen, newTodo, parseYmd, reminders, shortDate, todayYmd, uid, weekName, ymd,
+  addDays, countdown, ddlColor, eventsByDay, fmtWhen, newTodo, parseYmd, reminders, shortDate, todayYmd, uid, ymd,
 } from '../todo/todos.js';
-
-// ---------------- 某天有哪些事 ----------------
-function eventsByDay(todos) {
-  const map = {};
-  const push = (day, e) => (map[day] ||= []).push(e);
-  for (const t of todos) {
-    if (t.ddl) push(t.ddl, { kind: 'ddl', t });
-    for (const n of t.nodes || []) if (n.date) push(n.date, { kind: 'node', t, n });
-    for (const r of reminders(t)) if (r.kind === 'ddl' && r.day !== t.ddl) push(r.day, { kind: 'remind', t, r });
-  }
-  return map;
-}
 
 // ---------------- 月历小卡（主界面右栏） ----------------
 export function MiniMonth({ todos, onOpen, onDay }) {
@@ -149,9 +138,15 @@ function Stepper({ value, onChange, min = 0, max = 30, unit }) {
   );
 }
 
-export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenMail }) {
+export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenMail, todos = [] }) {
   const [t, setT] = useState(todo);
-  useEffect(() => { if (open) setT(todo); }, [open, todo]);
+  const [pick, setPick] = useState(null); // 正在选日期的框：'ddl' 或节点 id
+  useEffect(() => { if (open) { setT(todo); setPick(null); } }, [open, todo]);
+  const busy = useMemo(() => {
+    const m = {};
+    for (const [d, list] of Object.entries(eventsByDay(todos.filter((x) => !x.done && x.id !== todo?.id)))) m[d] = list.filter((e) => e.kind !== 'remind').length;
+    return m;
+  }, [todos, todo]);
   if (!t) return null;
   const set = (k, v) => setT((p) => ({ ...p, [k]: v }));
   const setNode = (id, k, v) => setT((p) => ({ ...p, nodes: p.nodes.map((n) => (n.id === id ? { ...n, [k]: v } : n)) }));
@@ -159,7 +154,7 @@ export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenM
   const next = reminders(t).find((r) => r.time > Date.now());
   const save = () => { onSave({ ...t, title: t.title.trim() || '未命名待办', _exists: undefined }); onOpenChange(false); };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={exists ? '编辑待办' : '新建待办'} width={520}
+    <Dialog open={open} onOpenChange={onOpenChange} title={exists ? '编辑待办' : '新建待办'} width={560}
       footer={<>
         {exists ? <button className="btn btn-ghost mr-auto hover:!text-red-500" onClick={() => { onDelete(t.id); onOpenChange(false); }}><Trash2 size={15} />删除</button> : null}
         <button className="btn btn-outline" onClick={() => onOpenChange(false)}>取消</button>
@@ -177,11 +172,12 @@ export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenM
         ) : null}
         <div className="grid grid-cols-[1fr_auto_auto] items-end gap-2.5">
           <div>
-            <Label htmlFor="td-ddl">截止日期</Label>
-            <input id="td-ddl" type="date" className="field" value={t.ddl} onChange={(e) => set('ddl', e.target.value)} />
+            <Label>截止日期</Label>
+            <DateField value={t.ddl} onChange={(v) => set('ddl', v)} busy={busy} open={pick === 'ddl'} onOpenChange={(o) => setPick(o ? 'ddl' : null)} placeholder="不设截止日期" />
           </div>
           <div><Label>提醒</Label><Stepper value={t.remindTimes} onChange={(v) => set('remindTimes', v)} max={10} unit="次" /></div>
           <div><Label>提前</Label><Stepper value={t.remindDays} onChange={(v) => set('remindDays', v)} max={30} unit="天" /></div>
+          <div className="col-span-3 -mt-2.5"><DateDrop open={pick === 'ddl'} value={t.ddl} busy={busy} onPick={(d) => { set('ddl', d); setPick(null); }} onClear={() => { set('ddl', ''); setPick(null); }} /></div>
         </div>
         <div className="muted -mt-1.5 flex items-center gap-1.5 text-[12.5px]">
           <Bell size={13} />{t.ddl ? (next ? `下次提醒 ${fmtWhen(next.time)}，共 ${reminders(t).length} 次（含节点）` : '没有待提醒的时间') : '设了截止日期才会提醒'}
@@ -194,13 +190,16 @@ export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenM
           <div className="space-y-2">
             <AnimatePresence initial={false}>
               {t.nodes.map((n) => (
-                <motion.div key={n.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="grid grid-cols-[28px_1fr_150px_32px] items-center gap-2">
+                <motion.div key={n.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }}>
+                <div className="grid grid-cols-[28px_1fr_150px_32px] items-center gap-2">
                   <button title={n.done ? '标为未完成' : '完成'} onClick={() => setNode(n.id, 'done', !n.done)} className="flex justify-center">
                     <Diamond size={15} className="text-accent" fill={n.done ? 'currentColor' : 'none'} />
                   </button>
                   <input className={`field h-9 ${n.done ? 'muted line-through' : ''}`} value={n.title} autoFocus={!n.title} onChange={(e) => setNode(n.id, 'title', e.target.value)} placeholder="节点名称，如“部门审核”" />
-                  <input type="date" className="field h-9 px-2 text-[13px]" value={n.date} onChange={(e) => setNode(n.id, 'date', e.target.value)} />
+                  <DateField small value={n.date} onChange={(v) => setNode(n.id, 'date', v)} busy={busy} open={pick === n.id} onOpenChange={(o) => setPick(o ? n.id : null)} placeholder="日期" />
                   <button className="btn btn-ghost icon-btn h-8 w-8 hover:!text-red-500" onClick={() => setT((p) => ({ ...p, nodes: p.nodes.filter((x) => x.id !== n.id) }))}><Trash2 size={15} /></button>
+                </div>
+                <DateDrop open={pick === n.id} value={n.date} busy={busy} onPick={(d) => { setNode(n.id, 'date', d); setPick(null); }} />
                 </motion.div>
               ))}
             </AnimatePresence>
@@ -213,153 +212,6 @@ export function TodoEditor({ open, onOpenChange, todo, onSave, onDelete, onOpenM
         </div>
       </div>
     </Dialog>
-  );
-}
-
-// ---------------- 日历页（方案 C） ----------------
-const GROUPS = [
-  ['逾期', (t) => t.ddl && dayDiff(t.ddl) < 0],
-  ['近三天', (t) => t.ddl && dayDiff(t.ddl) >= 0 && dayDiff(t.ddl) <= 3],
-  ['以后', (t) => t.ddl && dayDiff(t.ddl) > 3],
-  ['没有截止日期', (t) => !t.ddl],
-];
-
-function CalItem({ e, onOpen, compact }) {
-  const { t } = e;
-  if (e.kind === 'ddl') {
-    const c = t.done ? '#10b981' : ddlColor(t);
-    return (
-      <button onClick={(ev) => { ev.stopPropagation(); onOpen(t); }} className={`w-full rounded-lg text-left ${compact ? 'px-1.5 py-0 leading-5' : 'px-2.5 py-2'}`} style={{ background: `color-mix(in srgb, ${c} 12%, var(--panel))`, borderLeft: `3px solid ${c}` }}>
-        {compact ? (
-          <div className={`truncate text-[12px] font-medium ${t.done ? 'muted line-through' : ''}`}>{t.title}</div>
-        ) : (
-          <>
-            <div className="flex items-center gap-1 text-[11.5px] font-semibold" style={{ color: c }}>{t.done ? <><Check size={11} />已完成</> : <><Flag size={11} />截止</>}</div>
-            <div className={`mt-0.5 text-[13px] font-medium leading-snug ${t.done ? 'muted line-through' : ''}`}>{t.title}</div>
-            {t.mail ? <div className="muted mt-1 flex items-center gap-1 truncate text-[11.5px]"><Mail size={11} className="shrink-0" />{t.mail.from}</div> : null}
-          </>
-        )}
-      </button>
-    );
-  }
-  if (e.kind === 'node') return (
-    <button onClick={(ev) => { ev.stopPropagation(); onOpen(t); }} className={`w-full rounded-lg border border-dashed border-[var(--accent-line)] text-left ${compact ? 'px-1.5 py-0 text-[12px] leading-5' : 'px-2 py-1.5 text-[12.5px]'} ${e.n.done ? 'muted line-through' : ''}`}>
-      <div className="flex items-center gap-1.5"><Diamond size={11} className="shrink-0 text-accent" fill={e.n.done ? 'currentColor' : 'none'} /><span className="truncate font-medium">{e.n.title || '节点'}</span></div>
-      {!compact ? <div className="muted mt-0.5 truncate text-[11.5px]">{t.title}</div> : null}
-    </button>
-  );
-  return (
-    <button onClick={(ev) => { ev.stopPropagation(); onOpen(t); }} className={`w-full rounded-lg bg-accent-soft text-left text-accent ${compact ? 'px-1.5 py-0 text-[12px] leading-5' : 'px-2 py-1.5 text-[12.5px]'}`}>
-      <div className="flex items-center gap-1.5 font-medium"><Bell size={11} className="shrink-0" /><span className="truncate">{compact ? t.title : `还剩 ${dayDiff(t.ddl) - dayDiff(e.r.day)} 天`}</span></div>
-      {!compact ? <div className="mt-0.5 truncate text-[11.5px] opacity-80">{t.title}</div> : null}
-    </button>
-  );
-}
-
-export function PlanView({ todos, onOpen, onToggle, onNew, focusDay }) {
-  const [mode, setMode] = useState('week');
-  const [anchor, setAnchor] = useState(focusDay || todayYmd());
-  useEffect(() => { if (focusDay) setAnchor(focusDay); }, [focusDay]);
-  const [showDone, setShowDone] = useState(false);
-  const events = useMemo(() => eventsByDay(todos), [todos]);
-  const today = todayYmd();
-  const a = parseYmd(anchor);
-  const weekStart = addDays(anchor, -((a.getDay() + 6) % 7));
-  let days, title;
-  if (mode === 'week') {
-    days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
-    const e = parseYmd(days[6]);
-    title = `${a.getMonth() + 1} 月 ${parseYmd(days[0]).getDate()} 日 – ${e.getMonth() !== parseYmd(days[0]).getMonth() ? e.getMonth() + 1 + ' 月 ' : ''}${e.getDate()} 日`;
-  } else {
-    const first = new Date(a.getFullYear(), a.getMonth(), 1);
-    const start = addDays(ymd(first), -((first.getDay() + 6) % 7));
-    days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
-    title = `${a.getFullYear()} 年 ${a.getMonth() + 1} 月`;
-  }
-  const shift = (n) => setAnchor(mode === 'week' ? addDays(anchor, 7 * n) : ymd(new Date(a.getFullYear(), a.getMonth() + n, 1)));
-  const open = todos.filter((t) => !t.done);
-  const done = todos.filter((t) => t.done).sort((x, y) => (y.doneAt || 0) - (x.doneAt || 0));
-
-  return (
-    <div className="flex min-h-0 min-w-0 flex-1 gap-2">
-      <div className="flex w-[264px] shrink-0 flex-col pl-2">
-        <div className="flex items-center px-1 pb-2 pt-1">
-          <span className="text-[15px] font-semibold">待办</span>
-          <span className="muted ml-2 text-[13px]">{open.length ? `${open.length} 项` : ''}</span>
-          <span className="flex-1" />
-          <button className="btn btn-ghost h-7 px-2 text-[13px] text-accent" onClick={() => onNew()}><Plus size={15} />新建</button>
-        </div>
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-1">
-          {GROUPS.map(([name, fn]) => {
-            const list = sortTodos(open.filter(fn));
-            if (!list.length) return null;
-            return (
-              <div key={name} className="space-y-2">
-                <div className={`px-1 pt-1 text-[12px] font-semibold ${name === '逾期' ? 'text-red-500' : 'muted'}`}>{name}</div>
-                {list.map((t) => <TodoCard key={t.id} t={t} onOpen={onOpen} onToggle={onToggle} />)}
-              </div>
-            );
-          })}
-          {!open.length ? <div className="muted px-2 py-6 text-center text-[13px]">没有待办，点日历上的某一天也能新建</div> : null}
-          {done.length ? (
-            <div className="space-y-2">
-              <button className="muted px-1 pt-2 text-[12px] font-semibold hover:text-[var(--text)]" onClick={() => setShowDone((v) => !v)}>已完成 {done.length} 项 {showDone ? '▴' : '▾'}</button>
-              {showDone ? done.slice(0, 30).map((t) => <TodoCard key={t.id} t={t} onOpen={onOpen} onToggle={onToggle} />) : null}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
-        <div className="flex h-14 shrink-0 items-center gap-2 px-4">
-          <span className="text-[17px] font-semibold">{title}</span>
-          <button className="btn btn-ghost icon-btn h-8 w-8" onClick={() => shift(-1)}><ChevronLeft size={16} /></button>
-          <button className="btn btn-ghost icon-btn h-8 w-8" onClick={() => shift(1)}><ChevronRight size={16} /></button>
-          <button className="btn btn-outline h-8 px-3 text-[13px]" onClick={() => setAnchor(today)}>今天</button>
-          <span className="flex-1" />
-          <div className="flex h-8 items-center rounded-lg bg-[var(--panel-2)] p-0.5 text-[13px]">
-            {[['week', '周'], ['month', '月']].map(([id, n]) => (
-              <button key={id} onClick={() => setMode(id)} className={`flex h-7 items-center rounded-md px-3 ${mode === id ? 'bg-[var(--panel)] font-medium shadow-sm' : 'muted'}`}>{n}</button>
-            ))}
-          </div>
-        </div>
-        {mode === 'week' ? (
-          <div className="grid min-h-0 flex-1 grid-cols-7 border-t hairline">
-            {days.map((d) => (
-              <div key={d} onClick={() => onNew({ ddl: d })} title="点空白处在这天新建待办"
-                className={`group flex min-h-0 cursor-pointer flex-col gap-1.5 overflow-y-auto border-r hairline p-2 last:border-r-0 ${d === today ? 'bg-accent-soft' : ''}`}>
-                <div className="mb-1 flex items-baseline gap-1.5 px-1">
-                  <span className={`text-[12px] ${d === today ? 'font-semibold text-accent' : 'muted'}`}>{weekName(d)}</span>
-                  <span className={`text-[20px] font-semibold ${d === today ? 'text-accent' : ''}`}>{parseYmd(d).getDate()}</span>
-                  <Plus size={14} className="muted ml-auto self-center opacity-0 group-hover:opacity-100" />
-                </div>
-                {(events[d] || []).map((e, i) => <CalItem key={i} e={e} onOpen={onOpen} />)}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col border-t hairline">
-            <div className="muted grid grid-cols-7 border-b hairline text-center text-[12px]">
-              {'一二三四五六日'.split('').map((w) => <div key={w} className="py-1.5">周{w}</div>)}
-            </div>
-            <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6">
-              {days.map((d) => {
-                const ev = events[d] || [];
-                const other = parseYmd(d).getMonth() !== a.getMonth();
-                return (
-                  <div key={d} onClick={() => onNew({ ddl: d })} className={`group flex min-h-0 cursor-pointer flex-col gap-0.5 overflow-hidden border-b border-r hairline p-1 [&:nth-child(7n)]:border-r-0 ${d === today ? 'bg-accent-soft' : ''}`}>
-                    <div className={`flex items-center px-1 text-[12.5px] ${d === today ? 'font-semibold text-accent' : other ? 'muted opacity-60' : ''}`}>
-                      {parseYmd(d).getDate()}<Plus size={12} className="muted ml-auto opacity-0 group-hover:opacity-100" />
-                    </div>
-                    {ev.slice(0, 3).map((e, i) => <CalItem key={i} e={e} onOpen={onOpen} compact />)}
-                    {ev.length > 3 ? <div className="muted px-1 text-[11.5px]">还有 {ev.length - 3} 项</div> : null}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 

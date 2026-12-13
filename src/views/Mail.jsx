@@ -45,8 +45,8 @@ export function Sidebar({ inbox, sentCount, filter, onFilter, page, folder, onSe
       ))}
       <NavItem icon={SendHorizontal} label="已发送" count={sentCount} active={page === 'mail' && folder === 'sent'} onClick={onSent} />
       <div className="muted mb-1 mt-5 px-3 text-[12px] font-semibold tracking-wider">事项</div>
-      <NavItem icon={ListTodo} label="待办" count={todoCount} active={page === 'plan'} onClick={() => onPage('plan')} />
-      <NavItem icon={CalendarDays} label="日历" onClick={() => onPage('plan')} />
+      <NavItem icon={ListTodo} label="待办" count={todoCount} active={page === 'todo'} onClick={() => onPage('todo')} />
+      <NavItem icon={CalendarDays} label="日历" active={page === 'cal'} onClick={() => onPage('cal')} />
       <div className="flex-1" />
       <AccountCard inbox={inbox} onSettings={onSettings} />
     </div>

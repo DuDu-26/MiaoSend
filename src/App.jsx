@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
-  Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo,
+  Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo, CalendarDays,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
 import { MailList, Reader, Sidebar } from './views/Mail.jsx';
-import { MiniMonth, PlanView, TodoEditor, TodoPanel } from './views/Plan.jsx';
+import { MiniMonth, TodoEditor, TodoPanel } from './views/Plan.jsx';
+import TodoPage from './views/TodoPage.jsx';
+import CalendarPage from './views/CalendarPage.jsx';
 import Compose, { emptyDraft } from './views/Compose.jsx';
 import { useTodos } from './todo/useTodos.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
@@ -21,6 +23,31 @@ import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabe
 const PREVIEW = new URLSearchParams(location.search);
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
+
+/** 窄屏（手机、窗口拉得很窄）时待办和日历换成竖屏布局 */
+function useNarrow(px = 760) {
+  const [n, setN] = useState(() => window.innerWidth < px);
+  useEffect(() => {
+    const on = () => setN(window.innerWidth < px);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, [px]);
+  return n;
+}
+
+function PageTabs({ view, onView, todoCount }) {
+  const tabs = [['todo', ListTodo, '待办', todoCount], ['cal', CalendarDays, '日历']];
+  return (
+    <div className="flex h-10 shrink-0 items-center rounded-xl bg-[var(--panel-2)] p-1 text-[14px]">
+      {tabs.map(([id, I, n, c]) => (
+        <button key={id} onClick={() => onView(id)}
+          className={`flex h-8 items-center gap-1.5 rounded-lg px-3.5 transition-colors ${view === id ? 'bg-[var(--panel)] font-semibold text-accent shadow-sm' : 'muted hover:text-[var(--text)]'}`}>
+          <I size={16} />{n}{c ? <span className={`text-[12px] ${view === id ? '' : 'opacity-70'}`}>{c}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function App() {
   const [cfg, setCfg] = useState(null);
@@ -40,8 +67,9 @@ export default function App() {
   const textRef = useRef('');
   textRef.current = text;
   const dragDepth = useRef(0);
-  // 页面：home（主界面：邮件 + 月历待办）| mail（三栏邮箱）| plan（待办日历）| send（完整发送页）
-  const [view, setView] = useState(PREVIEW.get('view') || 'home');
+  // 页面：home（主界面：邮件 + 月历待办）| mail（三栏邮箱）| todo（待办）| cal（日历）| compose（写信）| send（完整发送页）
+  const [view, setView] = useState(() => { const v = PREVIEW.get('view') || 'home'; return v === 'plan' ? 'todo' : v; });
+  const narrow = useNarrow();
   const [filter, setFilter] = useState('today');
   const [selected, setSelected] = useState(null);
   const [folder, setFolder] = useState('inbox');
@@ -298,7 +326,8 @@ export default function App() {
             </div>
           )}
         </div>
-        {view === 'send' ? <div className="flex-1 text-center text-[15px] font-semibold">发送文件和文字</div> : quick}
+        {view === 'todo' || view === 'cal' ? <PageTabs view={view} onView={(v) => { setPlanDay(null); setView(v); }} todoCount={todos.filter((t) => !t.done).length || null} /> : null}
+        {view === 'send' ? <div className="flex-1 text-center text-[15px] font-semibold">发送文件和文字</div> : narrow && (view === 'todo' || view === 'cal') ? <div className="flex-1" /> : quick}
         <div className="flex items-center gap-0.5">
           <button className="btn btn-ghost icon-btn" title="发送记录" onClick={() => setHistoryOpen(true)}><History size={19} /></button>
           <button className="btn btn-ghost icon-btn" title="设置" onClick={() => openSettings('server')}><Settings size={19} /></button>
@@ -409,15 +438,15 @@ export default function App() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 gap-2 pb-2 pr-2">
-          {view !== 'plan' ? sidebar : null}
+          {view !== 'todo' && view !== 'cal' ? sidebar : null}
           {view === 'home' && (
             <>
               <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl pt-1">
                 <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
               </div>
               <div className="flex w-[300px] shrink-0 flex-col gap-2">
-                <MiniMonth todos={todos} onOpen={() => { setPlanDay(null); setView('plan'); }} onDay={(d) => { setPlanDay(d); setView('plan'); }} />
-                <TodoPanel todos={todos} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} onAll={() => setView('plan')} />
+                <MiniMonth todos={todos} onOpen={() => { setPlanDay(null); setView('cal'); }} onDay={(d) => { setPlanDay(d); setView('cal'); }} />
+                <TodoPanel todos={todos} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} onAll={() => setView('todo')} />
               </div>
             </>
           )}
@@ -430,8 +459,11 @@ export default function App() {
                 onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
             </>
           )}
-          {view === 'plan' && (
-            <PlanView todos={todos} focusDay={planDay} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} />
+          {view === 'todo' && (
+            <TodoPage todos={todos} api={todoApi} narrow={narrow} onEdit={(t) => setEditing({ ...t, _exists: true })} onNew={(p) => setEditing(newTodo(p))} onOpenMail={openLinkedMail} />
+          )}
+          {view === 'cal' && (
+            <CalendarPage todos={todos} focusDay={planDay} narrow={narrow} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} />
           )}
           {view === 'compose' && (
             <Compose draft={draft} setDraft={setDraft} cfg={cfg} contacts={contacts}
@@ -442,7 +474,7 @@ export default function App() {
         </div>
       )}
 
-      <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
+      <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} todos={todos} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveCfg} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
