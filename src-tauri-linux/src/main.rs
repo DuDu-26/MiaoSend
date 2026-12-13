@@ -50,6 +50,13 @@ fn load_config(app: &AppHandle) -> Config {
         .and_then(|v| v.as_str())
         .map(|s| secret::decrypt(&dir, s))
         .unwrap_or_default();
+    cfg.todo_sync_key = raw
+        .get("todoSyncKeyEnc")
+        .and_then(|v| v.as_str())
+        .map(|s| secret::decrypt(&dir, s))
+        .unwrap_or_default();
+    cfg.todo_sync_send.password = raw.pointer("/todoSyncSend/passwordEnc").and_then(|v| v.as_str()).map(|s| secret::decrypt(&dir, s)).unwrap_or_default();
+    cfg.todo_sync_recv.password = raw.pointer("/todoSyncRecv/passwordEnc").and_then(|v| v.as_str()).map(|s| secret::decrypt(&dir, s)).unwrap_or_default();
     cfg
 }
 
@@ -66,6 +73,14 @@ fn save_config_file(app: &AppHandle, cfg: &Config) -> Result<(), String> {
     if let Some(o) = v.as_object_mut() {
         o.remove("password"); // 明文密码不落盘
         o.insert("passwordEnc".into(), Value::String(secret::encrypt(&dir, &cfg.password)));
+        o.remove("todoSyncKey");
+        o.insert("todoSyncKeyEnc".into(), Value::String(secret::encrypt(&dir, &cfg.todo_sync_key)));
+        for (k, pw) in [("todoSyncSend", &cfg.todo_sync_send.password), ("todoSyncRecv", &cfg.todo_sync_recv.password)] {
+            if let Some(acc) = o.get_mut(k).and_then(|v| v.as_object_mut()) {
+                acc.remove("password");
+                acc.insert("passwordEnc".into(), Value::String(secret::encrypt(&dir, pw)));
+            }
+        }
     }
     let tmp = dir.join("config.json.tmp");
     write_private(&tmp, &serde_json::to_string_pretty(&v).unwrap()).map_err(|e| e.to_string())?;
@@ -371,6 +386,7 @@ fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 
 #[tauri::command]
 fn quit(app: AppHandle) {
+    todo_sync_before_exit(&app);
     let _ = std::fs::remove_file(socket_path());
     app.exit(0);
 }
@@ -448,6 +464,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_move, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
+            todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir,
             clear_history, hide_to_tray, get_autostart, set_autostart, quit
         ])

@@ -63,6 +63,9 @@ pub struct MailMeta {
     pub lite: bool,
     /// 本地文件被“清理”过，不再自动下载，点开时再下
     pub cleaned: bool,
+    /// 待办同步邮件（不在列表里显示）；sync_done = 已经导入过
+    pub sync: bool,
+    pub sync_done: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -161,12 +164,17 @@ fn connect(cfg: &Config) -> Result<Session, String> {
     if !greeted {
         c.read_greeting().map_err(|e| explain(&e.to_string()))?;
     }
-    c.login(cfg.user_name.trim(), &cfg.password).map_err(|(e, _)| {
+    let mut s = c.login(cfg.user_name.trim(), &cfg.password).map_err(|(e, _)| {
         let m = e.to_string();
         if matches!(e, imap::Error::No(_) | imap::Error::Bad(_)) {
             format!("收信登录失败：请检查账号和客户端专用密码，并确认邮箱已开启 IMAP（服务器：{}）", m)
         } else { explain(&m) }
-    })
+    })?;
+    // 163/126 等网易邮箱要求客户端先报身份（IMAP ID），否则选文件夹时报 Unsafe Login；不支持的服务器忽略
+    if host.ends_with("163.com") || host.ends_with("126.com") || host.ends_with("yeah.net") || host.ends_with("188.com") {
+        let _ = s.run_command_and_check_ok("ID (\"name\" \"MiaoSend\" \"version\" \"2\" \"vendor\" \"MiaoSend\")");
+    }
+    Ok(s)
 }
 
 fn read_line(s: &mut TcpStream) -> Result<String, String> {
@@ -400,19 +408,21 @@ pub struct SyncResult {
     pub pending: usize,
 }
 
-/// 后台还要补下载的邮件
+/// 后台还要补下载的邮件（待办同步邮件不下载）
 fn needs_fetch(m: &MailMeta, lite: bool) -> bool {
-    if m.cleaned { return false; }
+    if m.cleaned || m.sync { return false; }
     if lite { m.partial } else { (m.partial || m.lite) && m.size <= AUTO_FETCH_MAX }
 }
 fn pending_of(idx: &Index, cfg: &Config) -> usize { idx.items.iter().filter(|m| needs_fetch(m, lite_mode(cfg))).count() }
+/// 给界面的列表：去掉待办同步邮件
+fn visible(items: &[MailMeta]) -> Vec<MailMeta> { items.iter().filter(|m| !m.sync).cloned().collect() }
 
 /// 本地缓存的邮件列表（不联网）
 pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
     let idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
-    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { idx.items } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() } }
+    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() } }
 }
 
 /// 同步列表：已有的刷新已读状态，新邮件只下信头（很快），正文由 prefetch 在后台补
@@ -466,8 +476,13 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
             let ts = f.internal_date().map(|d| d.timestamp()).unwrap_or(0);
             let mut m = meta_from(u, h, f.size.unwrap_or(0), true, ts);
             apply_flags(&mut m, f.flags());
+            if folder_key(folder) == "inbox" && crate::todosync::is_sync_subject(&m.subject) {
+                m.sync = true;
+                m.partial = false;
+            } else {
+                added += 1;
+            }
             idx.items.push(m);
-            added += 1;
         }
     }
     let _ = s.logout();
@@ -475,7 +490,7 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     idx.last_sync = chrono::Local::now().to_rfc3339();
     save_index(&root, folder, &idx)?;
     let new_count = if known.is_empty() || folder_key(folder) == "sent" { 0 } else { added };
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: idx.items, new_count, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count, last_sync: idx.last_sync })
 }
 
 /// 后台补下载正文（从新到旧，每次一小批）
@@ -522,7 +537,7 @@ pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
         for m in idx.items.iter_mut().filter(|m| todo.iter().any(|t| t.0 == m.uid) && !got.contains(&m.uid)) { m.size = AUTO_FETCH_MAX + 1; m.cleaned = true; }
         save_index(&root, folder, &idx)?;
     }
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: idx.items, new_count: 0, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync })
 }
 
 /// 下载结果写进列表和本地文件。lite = 这份原文只有正文
@@ -993,4 +1008,101 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
         if e.file_type()?.is_dir() { copy_dir(&e.path(), &target)?; } else { std::fs::copy(e.path(), target)?; }
     }
     Ok(())
+}
+
+// ---------------- 待办同步邮件 ----------------
+/// 收件箱里还没导入的同步邮件：下载、解密，返回 (uid 列表, 解出来的内容)。口令不对的直接标成已处理
+pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
+    if !crate::todosync::ready(cfg) { return Ok((vec![], vec![])); }
+    if cfg.todo_sync_recv.custom { return sync_pull_custom(data, cfg); }
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = mail_root(data, cfg);
+    let mut idx = load_index(&root, "inbox");
+    if idx.account != account_key(cfg) { return Ok((vec![], vec![])); }
+    let todo: Vec<u32> = idx.items.iter().filter(|m| m.sync && !m.sync_done).map(|m| m.uid).collect();
+    if todo.is_empty() { return Ok((vec![], vec![])); }
+    let mut s = connect(cfg)?;
+    s.select("INBOX").map_err(|e| format!("打开收件箱失败：{}", e))?;
+    let mut uids = vec![];
+    let mut out = vec![];
+    let mut bad = 0;
+    for chunk in todo.chunks(50) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[])").map_err(|e| format!("下载同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let (Some(u), Some(body)) = (f.uid, f.body()) else { continue };
+            match crate::todosync::decode(cfg, body) {
+                Some(v) => { out.push(v); uids.push(u); }
+                None => { bad += 1; if let Some(m) = idx.items.iter_mut().find(|m| m.uid == u) { m.sync_done = true; } }
+            }
+        }
+    }
+    // 处理过的同步邮件在服务器上标成已读，网页邮箱里也不显示未读
+    let seen: Vec<u32> = todo.clone();
+    let _ = s.uid_store(uid_set(&seen), "+FLAGS (\\Seen)");
+    let _ = s.logout();
+    // 服务器没给正文的也不再反复下载
+    for m in idx.items.iter_mut().filter(|m| todo.contains(&m.uid) && !uids.contains(&m.uid)) { m.sync_done = true; }
+    save_index(&root, "inbox", &idx)?;
+    if bad > 0 {
+        crate::todosync::note_received(data, 0, Some(format!("收到 {} 封同步邮件但解不开：请确认两端的同步口令一致", bad)));
+    }
+    Ok((uids, out))
+}
+
+/// 单独的同步收信邮箱：只看上次之后的新邮件，挑出同步邮件解开。返回的 uid 是看过的全部邮件，确认后游标移到最大的那封
+fn sync_pull_custom(data: &Path, main: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
+    let cfg = main.sync_recv_config();
+    let account = account_key(&cfg);
+    let (acc, validity, last) = crate::todosync::recv_cursor(data);
+    let mut s = connect(&cfg)?;
+    let mb = s.select("INBOX").map_err(|e| format!("打开同步收信邮箱失败：{}", e))?;
+    let v = mb.uid_validity.unwrap_or(0);
+    let fresh = acc != account || validity != v;
+    let mut uids: Vec<u32> = if fresh {
+        let since = (chrono::Local::now() - chrono::Duration::days(30)).format("%d-%b-%Y").to_string();
+        s.uid_search(format!("SINCE {}", since)).map_err(|e| format!("读取同步邮件失败：{}", e))?.into_iter().collect()
+    } else {
+        s.uid_search(format!("UID {}:*", last + 1)).map_err(|e| format!("读取同步邮件失败：{}", e))?.into_iter().filter(|u| *u > last).collect()
+    };
+    uids.sort_unstable();
+    if fresh { crate::todosync::set_recv_cursor(data, &account, v, 0); }
+    let mut sync_uids = vec![];
+    for chunk in uids.chunks(100) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[HEADER])").map_err(|e| format!("读取同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let (Some(u), Some(h)) = (f.uid, f.header()) else { continue };
+            if crate::todosync::is_sync_subject(&meta_from(u, h, 0, true, 0).subject) { sync_uids.push(u); }
+        }
+    }
+    let mut out = vec![];
+    let mut bad = 0;
+    for chunk in sync_uids.chunks(50) {
+        let fs = s.uid_fetch(uid_set(chunk), "(UID BODY.PEEK[])").map_err(|e| format!("下载同步邮件失败：{}", e))?;
+        for f in fs.iter() {
+            let Some(body) = f.body() else { continue };
+            match crate::todosync::decode(main, body) { Some(v) => out.push(v), None => bad += 1 }
+        }
+    }
+    if !sync_uids.is_empty() { let _ = s.uid_store(uid_set(&sync_uids), "+FLAGS (\\Seen)"); }
+    let _ = s.logout();
+    if bad > 0 {
+        crate::todosync::note_received(data, 0, Some(format!("收到 {} 封同步邮件但解不开：请确认两端的同步口令一致", bad)));
+    }
+    Ok((uids, out))
+}
+
+/// 导入完成后标记
+pub fn sync_ack(data: &Path, cfg: &Config, uids: &[u32]) -> Result<(), String> {
+    if cfg.todo_sync_recv.custom {
+        if let Some(max) = uids.iter().copied().max() {
+            let (acc, v, last) = crate::todosync::recv_cursor(data);
+            if max > last { crate::todosync::set_recv_cursor(data, &acc, v, max); }
+        }
+        return Ok(());
+    }
+    let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let root = mail_root(data, cfg);
+    let mut idx = load_index(&root, "inbox");
+    for m in idx.items.iter_mut().filter(|m| uids.contains(&m.uid)) { m.sync_done = true; }
+    save_index(&root, "inbox", &idx)
 }

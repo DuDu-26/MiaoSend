@@ -26,6 +26,9 @@ export function installMockApi() {
     appearance: params.get('m') || 'system',
     imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true, mailDir: '', mailGroup: 'sender', attachMode: 'auto', attachWifiOnly: true,
     closeAction: 'ask',
+    todoSyncEnabled: params.get('sync') === '1', todoSyncTo: 'me@top.example.com', todoSyncKey: '', todoSyncDelay: 5,
+    todoSyncSend: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
+    todoSyncRecv: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
   };
   const fmt = (b) => (b < 1024 * 1024 ? (b / 1024).toFixed(1) + ' KB' : (b / 1024 / 1024).toFixed(2) + ' MB');
   const now = Date.now();
@@ -77,6 +80,11 @@ export function installMockApi() {
     storeGet: async (name) => { try { return JSON.parse(localStorage.getItem('mock-' + name)); } catch { return null; } },
     storeSet: async (name, v) => localStorage.setItem('mock-' + name, JSON.stringify(v)),
     showWindow: async () => {},
+    todoSyncMark: async () => {},
+    todoSyncStatus: async () => ({ pending: 0, lastSent: Date.now() - 3600e3, lastSentCount: 3, lastRecv: Date.now() - 600e3, lastRecvCount: 2, lastError: '', ready: true }),
+    todoSyncTick: async () => 0,
+    todoSyncPull: async () => ({ uids: [], items: [] }),
+    todoSyncAck: async () => {},
     notify: async (t, b) => console.log('notify', t, b),
     createShortcut: async () => ({ ok: true }),
     openDataDir: async () => {},
