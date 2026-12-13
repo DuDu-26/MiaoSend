@@ -27,6 +27,11 @@ export function installTauri1Api() {
     inboxOpen: (uid, folder = 'inbox') => invoke('inbox_open', { uid, folder }),
     inboxFlag: (uid, flag, on, folder = 'inbox') => invoke('inbox_flag', { uid, flag, on, folder }),
     inboxAttachment: (uid, idx, dest = null, open = true, folder = 'inbox') => invoke('inbox_attachment', { uid, idx, dest, open, folder }),
+    // 下载（需要时）并在文件夹中显示
+    inboxReveal: (uid, idx, folder = 'inbox') => invoke('inbox_attachment', { uid, idx, dest: null, open: false, reveal: true, folder }),
+    revealFile: (path) => invoke('reveal_file', { path }),
+    storageUsage: () => invoke('storage_usage'),
+    storageClean: (days) => invoke('storage_clean', { days }),
     inboxTest: (cfg) => invoke('inbox_test', { cfg }),
     inboxMove: (to) => invoke('inbox_move', { to }),
     openFolder: (path) => invoke('open_folder', { path }),

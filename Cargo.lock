@@ -2234,6 +2234,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "imap",
+ "imap-proto",
  "lettre",
  "mail-parser",
  "mime_guess",

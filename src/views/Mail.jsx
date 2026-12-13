@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, FolderOpen, Forward, Inbox, ListTodo, Loader2,
+  AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
   Mail, Maximize2, Paperclip, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
@@ -194,13 +194,14 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
   const [compose, setCompose] = useState(null); // null | 'reply' | 'all' | 'forward'
+  const [busyAtt, setBusyAtt] = useState({});
   const scroller = useRef(null);
   const meta = inbox.items.find((m) => m.uid === uid);
 
   useEffect(() => {
     if (!uid) return;
     let alive = true;
-    setDetail(null); setErr(''); setCompose(null);
+    setDetail(null); setErr(''); setCompose(null); setBusyAtt({});
     scroller.current?.scrollTo(0, 0);
     window.api.inboxOpen(uid, folder).then((d) => {
       if (!alive) return;
@@ -215,14 +216,20 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
   if (!uid) return <div className="panel flex min-w-0 flex-1 items-center justify-center rounded-2xl"><Empty icon={Mail} title="选一封邮件来看" /></div>;
 
   const m = detail?.meta || meta || {};
-  const openAtt = async (a) => {
-    const t = toast.loading('正在打开 ' + a.name);
-    try { await window.api.inboxAttachment(uid, a.idx, null, true, folder); toast.dismiss(t); } catch (e) { toast.error('打开失败', { id: t, description: String(e) }); }
-  };
-  const saveAtt = async (a) => {
-    const dest = await window.api.pickSavePath(a.name);
-    if (!dest) return;
-    try { await window.api.inboxAttachment(uid, a.idx, dest, false, folder); toast.success('已保存', { description: dest }); } catch (e) { toast.error('保存失败', { description: String(e) }); }
+  // 附件动作：没下载的先下载（显示转圈），下完标成已就绪
+  const attAction = async (a, kind) => {
+    let dest = null;
+    if (kind === 'save') { dest = await window.api.pickSavePath(a.name); if (!dest) return; }
+    setBusyAtt((b) => ({ ...b, [a.idx]: true }));
+    try {
+      if (kind === 'reveal') await window.api.inboxReveal(uid, a.idx, folder);
+      else await window.api.inboxAttachment(uid, a.idx, dest, kind === 'open', folder);
+      setDetail((d) => (d && d.meta.uid === uid ? { ...d, attachments: d.attachments.map((x) => (x.idx === a.idx ? { ...x, ready: true } : x)) } : d));
+      if (kind === 'save') toast.success('已保存', { description: dest });
+    } catch (e) {
+      toast.error({ open: '打开失败', save: '保存失败', reveal: '定位失败' }[kind], { description: String(e) });
+    }
+    setBusyAtt((b) => ({ ...b, [a.idx]: false }));
   };
 
   return (
@@ -266,13 +273,7 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
                 <div className="muted mb-2 text-[12.5px] font-medium">附件 {detail.attachments.length} 个 · {formatSize(detail.attachments.reduce((s, a) => s + a.size, 0))}</div>
                 <div className="flex flex-wrap gap-2.5">
                   {detail.attachments.map((a) => (
-                    <div key={a.idx} className="group flex w-[248px] items-center gap-2.5 rounded-xl border hairline bg-[var(--panel-2)] p-2.5">
-                      <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => openAtt(a)} title="打开">
-                        <FileBadge name={a.name} size={34} />
-                        <div className="min-w-0"><div className="truncate text-[13px] font-medium">{a.name}</div><div className="muted text-[12px]">{formatSize(a.size)}</div></div>
-                      </button>
-                      <button className="btn btn-ghost icon-btn h-8 w-8 shrink-0 opacity-60 group-hover:opacity-100" title="另存为" onClick={() => saveAtt(a)}><Download size={15} /></button>
-                    </div>
+                    <AttCard key={a.idx} a={a} busy={!!busyAtt[a.idx]} onAction={(k) => attAction(a, k)} />
                   ))}
                 </div>
               </div>
@@ -286,6 +287,32 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
             onSent={(h) => { setCompose(null); if (compose !== 'forward') inbox.patch(uid, { answered: true }); onSent?.(h); }} />
         ) : null}
       </AnimatePresence>
+    </div>
+  );
+}
+
+// ---------------- 附件卡片 ----------------
+const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
+function AttCard({ a, busy, onAction }) {
+  const ready = a.ready !== false;
+  return (
+    <div className="group flex w-[260px] items-center gap-2.5 rounded-xl border hairline bg-[var(--panel-2)] p-2.5 transition-colors hover:border-[var(--line-strong)]">
+      <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => onAction('open')} disabled={busy} title={ready ? '打开' : '下载并打开'}>
+        <div className="relative shrink-0">
+          <div className={`transition-opacity ${ready ? '' : 'opacity-45'}`}><FileBadge name={a.name} size={34} /></div>
+          {busy ? (
+            <div className="absolute inset-0 flex items-center justify-center rounded-[9px] bg-[var(--panel)]/70"><Loader2 size={16} className="animate-spin text-accent" /></div>
+          ) : !ready ? (
+            <div className="absolute -bottom-1 -right-1 flex size-[17px] items-center justify-center rounded-full bg-accent text-white shadow-sm ring-2 ring-[var(--panel-2)]"><ArrowDown size={11} strokeWidth={3} /></div>
+          ) : null}
+        </div>
+        <div className="min-w-0"><div className="truncate text-[13px] font-medium">{a.name}</div><div className="muted text-[12px] tabular-nums">{formatSize(a.size)}</div></div>
+      </button>
+      <div className="flex shrink-0 items-center opacity-55 transition-opacity group-hover:opacity-100">
+        <button className="btn btn-ghost icon-btn h-8 w-8" disabled={busy} title={IS_ANDROID ? '分享' : '在文件夹中显示'} onClick={() => onAction('reveal')}><FolderSearch size={15} /></button>
+        <button className="btn btn-ghost icon-btn h-8 w-8" disabled={busy} title="另存为" onClick={() => onAction('save')}><Download size={15} /></button>
+      </div>
     </div>
   );
 }

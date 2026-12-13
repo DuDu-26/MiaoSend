@@ -26,7 +26,7 @@ export function mockDetail(uid) {
     replyTo: null,
     html: m.html ? `<div style="font-family:SimSun,serif;font-size:14px"><p>各位同事：</p><p>定于 <b style="color:#c00">12月10日（周四）14:30</b> 在 302 会议室召开项目评审会，请准时参加。</p><table border="1" cellpadding="6" style="border-collapse:collapse"><tr><th>时间</th><th>议题</th></tr><tr><td>14:30</td><td>可研报告评审</td></tr><tr><td>15:30</td><td>设计方案讨论</td></tr></table><p>项目管理部</p></div>` : null,
     text,
-    attachments: m.attachments.map((name, idx) => ({ idx, name, size: 30000 + idx * 41000, mime: '' })),
+    attachments: m.attachments.map((name, idx) => ({ idx, name, size: 30000 + idx * 41000, mime: '', ready: idx === 0 })),
     references: `<${m.messageId}>`,
   };
 }
