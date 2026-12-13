@@ -60,6 +60,12 @@ pub struct Config {
     pub inbox_enabled: bool,
     /// 邮件存放位置，留空时放在数据目录的 mail 下
     pub mail_dir: String,
+    /// 邮件归类：sender（按发件人）| month（按月份）
+    pub mail_group: String,
+    /// 附件下载：auto（收信即下载）| click（点击才下载）
+    pub attach_mode: String,
+    /// 安卓：用流量时按“点击才下载”处理（桌面端忽略）
+    pub attach_wifi_only: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -87,6 +93,9 @@ impl Default for Config {
             inbox_days: 60,
             inbox_enabled: true,
             mail_dir: String::new(),
+            mail_group: "sender".into(),
+            attach_mode: "auto".into(),
+            attach_wifi_only: true,
         }
     }
 }

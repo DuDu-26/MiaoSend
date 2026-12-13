@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, CheckCircle2, Eye, EyeOff, FolderOpen, Loader2, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
-import { THEMES, applyMode, applyTheme, isCustomColor } from '../util.js';
+import { THEMES, applyMode, applyTheme, formatSize, isCustomColor } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -89,6 +89,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     ['inbox', '收信'],
     ['recipients', '收件人'],
     ['template', '模板'],
+    ['storage', '存储'],
     ['look', '外观'],
     ['more', '其他'],
   ];
@@ -106,7 +107,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-6 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
+        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-7 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -220,20 +221,6 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
                 ))}
               </div>
             </div>
-            <div>
-              <Label>邮件存放位置</Label>
-              <div className="flex items-center gap-2">
-                <div className="field flex min-w-0 flex-1 items-center text-[13px]" title={mailRoot}><span className="truncate">{mailRoot || '默认位置'}</span></div>
-                <button className="btn btn-outline h-[38px] shrink-0" disabled={moving} onClick={async () => { const p = await window.api.pickFolder(); if (p) changeRoot(Array.isArray(p) ? p[0] : p); }}>
-                  {moving ? <Loader2 size={15} className="animate-spin" /> : null}更改
-                </button>
-                <button className="btn btn-ghost icon-btn h-[38px] w-[38px] shrink-0" title="打开文件夹" onClick={() => window.api.openFolder(mailRoot)}><FolderOpen size={16} /></button>
-              </div>
-              <div className="muted mt-1.5 flex items-center justify-between text-[12.5px]">
-                <span>每封邮件按发件人分文件夹存放，附件存成原文件；更改后会把已有邮件搬过去</span>
-                {d.mailDir ? <button className="link shrink-0 text-[12.5px]" disabled={moving} onClick={() => changeRoot('')}>恢复默认</button> : null}
-              </div>
-            </div>
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="muted text-[13px]">账号和密码与“服务器”页相同</span>
               <button className="btn btn-outline" onClick={async () => { setItest('loading'); setItest(await window.api.inboxTest(d)); }} disabled={itest === 'loading' || !(d.imapHost || d.smtpHost) || !d.userName}>
@@ -285,6 +272,34 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
               <button key={p} onClick={() => insertPlaceholder(p)} title="插入" className="rounded-[8px] bg-accent-soft px-2.5 py-1 text-[12px] font-medium text-accent transition hover:brightness-95">{p}</button>
             ))}
           </div>
+        </Tabs.Content>
+
+        <Tabs.Content value="storage" className="space-y-4 outline-none">
+          <div>
+            <Label>存放位置</Label>
+            <div className="flex items-center gap-2">
+              <div className="field flex min-w-0 flex-1 items-center text-[13px]" title={mailRoot}><span className="truncate">{mailRoot || '默认位置'}</span></div>
+              <button className="btn btn-outline h-[38px] shrink-0" disabled={moving} onClick={async () => { const p = await window.api.pickFolder(); if (p) changeRoot(Array.isArray(p) ? p[0] : p); }}>
+                {moving ? <Loader2 size={15} className="animate-spin" /> : null}更改
+              </button>
+              <button className="btn btn-ghost icon-btn h-[38px] w-[38px] shrink-0" title="打开文件夹" onClick={() => window.api.openFolder(mailRoot)}><FolderOpen size={16} /></button>
+            </div>
+            {d.mailDir ? <div className="mt-1.5 flex justify-end"><button className="link text-[12.5px]" disabled={moving} onClick={() => changeRoot('')}>恢复默认位置</button></div> : null}
+          </div>
+          <div>
+            <Label>归类方式</Label>
+            <Segmented value={d.mailGroup === 'month' ? 'month' : 'sender'} onChange={(v) => set('mailGroup', v)}
+              options={[['sender', '按发件人', <UserRound key="i" size={15} />], ['month', '按月份', <CalendarDays key="i" size={15} />]]} />
+          </div>
+          <div>
+            <Label>附件下载</Label>
+            <Segmented value={d.attachMode === 'click' ? 'click' : 'auto'} onChange={(v) => set('attachMode', v)}
+              options={[['auto', '收信即下载', <CloudDownload key="i" size={15} />], ['click', '点击才下载', <MousePointerClick key="i" size={15} />]]} />
+            {IS_ANDROID ? (
+              <div className="mt-2"><Row title="仅 Wi-Fi 下自动下载"><Switch checked={d.attachWifiOnly !== false} onCheckedChange={(v) => set('attachWifiOnly', v)} /></Row></div>
+            ) : null}
+          </div>
+          <StorageUsage open={open} />
         </Tabs.Content>
 
         <Tabs.Content value="look" className="outline-none">
@@ -363,6 +378,79 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
       </Tabs.Root>
     </Dialog>
+  );
+}
+
+const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
+
+function Segmented({ value, onChange, options }) {
+  return (
+    <div className="grid gap-1 rounded-[12px] bg-[var(--panel-2)] p-1" style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+      {options.map(([id, name, icon]) => (
+        <button key={id} onClick={() => onChange(id)}
+          className={`flex h-9 items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-medium transition-colors ${value === id ? 'bg-accent text-white shadow-sm' : 'muted hover:text-[var(--text)]'}`}>
+          {icon}{name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const CLEAN_DAYS = [30, 90, 180];
+
+/** 占用空间 + 清理旧附件 */
+function StorageUsage({ open }) {
+  const [u, setU] = useState(null);
+  const [days, setDays] = useState(90);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = () => window.api.storageUsage?.().then(setU).catch(() => setU(null));
+  useEffect(() => { if (open) { load(); setConfirm(false); } }, [open]);
+  useEffect(() => { if (!confirm) return; const t = setTimeout(() => setConfirm(false), 4000); return () => clearTimeout(t); }, [confirm]);
+  async function clean() {
+    if (!confirm) { setConfirm(true); return; }
+    setBusy(true); setConfirm(false);
+    try {
+      const freed = await window.api.storageClean(days);
+      toast.success(freed ? `已腾出 ${formatSize(freed)}` : '没有需要清理的附件', { description: freed ? '这些邮件仍在列表里，点开会重新下载' : undefined });
+      await load();
+    } catch (e) { toast.error('清理失败', { description: String(e) }); }
+    setBusy(false);
+  }
+  const total = u?.total || 0;
+  const att = u?.attachments || 0;
+  const pct = total ? Math.max(3, Math.round((att / total) * 100)) : 0;
+  return (
+    <div>
+      <Label>占用空间</Label>
+      <div className="rounded-[12px] bg-[var(--panel-2)] p-3.5">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[22px] font-semibold tabular-nums">{u ? formatSize(total) : '…'}</span>
+          <span className="muted text-[13px]">{u ? `${u.mails} 封邮件` : ''}</span>
+        </div>
+        <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--line-strong)]">
+          <motion.div className="h-full rounded-full bg-accent" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 160, damping: 26 }} />
+        </div>
+        <div className="muted mt-1.5 flex justify-between text-[12.5px]">
+          <span className="flex items-center gap-1.5"><span className="inline-block size-2 rounded-full bg-accent" />附件 {formatSize(att)}</span>
+          <span>邮件正文 {formatSize(Math.max(0, total - att))}</span>
+        </div>
+        <div className="mt-3.5 flex items-center gap-2 border-t hairline pt-3.5">
+          <span className="text-[13.5px]">清理</span>
+          <div className="grid grid-cols-3 gap-1 rounded-[10px] bg-[var(--panel)] p-1">
+            {CLEAN_DAYS.map((n) => (
+              <button key={n} onClick={() => { setDays(n); setConfirm(false); }}
+                className={`h-7 rounded-[7px] px-2.5 text-[13px] font-medium transition-colors ${days === n ? 'bg-accent text-white' : 'muted hover:text-[var(--text)]'}`}>{n} 天</button>
+            ))}
+          </div>
+          <span className="text-[13.5px]">前的附件</span>
+          <span className="flex-1" />
+          <button className={`btn h-8 min-w-[76px] ${confirm ? 'bg-red-500 text-white hover:bg-red-600' : 'btn-outline'}`} disabled={busy || !u} onClick={clean}>
+            {busy ? <Loader2 size={15} className="animate-spin" /> : <Trash2 size={15} />}{confirm ? '确认' : '清理'}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

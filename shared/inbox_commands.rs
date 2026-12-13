@@ -41,11 +41,12 @@ async fn inbox_flag(app: AppHandle, uid: u32, flag: String, on: bool, folder: Op
 }
 
 #[tauri::command]
-async fn inbox_attachment(app: AppHandle, uid: u32, idx: usize, dest: Option<String>, open: Option<bool>, folder: Option<String>) -> Result<String, String> {
+async fn inbox_attachment(app: AppHandle, uid: u32, idx: usize, dest: Option<String>, open: Option<bool>, reveal: Option<bool>, folder: Option<String>) -> Result<String, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
     blocking(move || {
         let p = mailcore::inbox::save_attachment(&dir, &cfg, &f, uid, idx, dest.as_deref().map(std::path::Path::new))?;
-        if dest.is_none() && open.unwrap_or(true) { mailcore::inbox::open_path(&p)?; }
+        if reveal.unwrap_or(false) { mailcore::inbox::reveal_path(&p)?; }
+        else if dest.is_none() && open.unwrap_or(true) { mailcore::inbox::open_path(&p)?; }
         Ok(p.to_string_lossy().to_string())
     }).await
 }
@@ -56,6 +57,24 @@ fn open_folder(path: String) -> Result<(), String> {
     let p = std::path::PathBuf::from(&path);
     let _ = std::fs::create_dir_all(&p);
     mailcore::inbox::open_path(&p)
+}
+
+/// 在文件夹中显示（选中这个文件）
+#[tauri::command]
+fn reveal_file(path: String) -> Result<(), String> { mailcore::inbox::reveal_path(std::path::Path::new(&path)) }
+
+/// 邮件和附件占用的空间
+#[tauri::command]
+async fn storage_usage(app: AppHandle) -> Result<mailcore::inbox::Usage, String> {
+    let (dir, cfg) = (data_dir(&app), load_config(&app));
+    blocking(move || Ok(mailcore::inbox::usage(&dir, &cfg))).await
+}
+
+/// 清理 days 天前带附件的邮件的本地文件，返回腾出的字节数
+#[tauri::command]
+async fn storage_clean(app: AppHandle, days: u32) -> Result<u64, String> {
+    let (dir, cfg) = (data_dir(&app), load_config(&app));
+    blocking(move || mailcore::inbox::clean(&dir, &cfg, days)).await
 }
 
 /// 换邮件存放位置：把已有邮件搬过去，再保存设置
