@@ -2043,15 +2043,19 @@ dependencies = [
 name = "mailcore"
 version = "1.5.0"
 dependencies = [
+ "aes-gcm",
  "base64 0.22.1",
  "chrono",
+ "getrandom 0.2.17",
  "imap",
+ "imap-proto",
  "lettre",
  "mail-parser",
  "mime_guess",
  "native-tls",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -2118,7 +2122,7 @@ dependencies = [
 
 [[package]]
 name = "miaosend"
-version = "2.1.0"
+version = "2.2.0"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
