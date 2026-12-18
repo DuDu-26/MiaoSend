@@ -33,6 +33,7 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
     } catch (e) { if (String(e).includes('程序内部出错')) toast.error('下载邮件出错', { description: String(e), duration: 15000 }); } finally { filling.current = false; }
   }, [folder]);
 
+  const boxErr = useRef('');
   const sync = useCallback(async (manual = false) => {
     if (busy.current || !window.api.inboxSync) return;
     busy.current = true;
@@ -46,6 +47,10 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
       if (r.newCount > 0) toast(`收到 ${r.newCount} 封新邮件`, { description: r.items.filter((m) => !m.seen).slice(0, 2).map((m) => m.subject).join('、') });
       else if (manual) toast.success('已是最新');
       if (r.pending) fill();
+      // 勾选的其它文件夹收取失败：手动收信时、或者原因变了时提示一次
+      const be = (r.boxErrors || []).join('\n');
+      if (be && (manual || be !== boxErr.current)) toast.error('有文件夹没收到', { description: be, duration: 15000 });
+      boxErr.current = be;
     } catch (e) {
       setError(String(e));
       if (manual || String(e).includes('程序内部出错')) toast.error('收信失败', { description: String(e), duration: 15000 });
