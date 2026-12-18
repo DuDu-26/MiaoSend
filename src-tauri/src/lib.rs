@@ -423,7 +423,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_move, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
+            inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_folders, inbox_move, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
             last_crash, todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history,
             hide_to_tray, get_autostart, set_autostart, quit, android_call, set_metered

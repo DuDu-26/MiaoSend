@@ -3,11 +3,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
+  AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, Folder, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
   Mail, Maximize2, Paperclip, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
-import { avatarColor, dayGroup, FILTERS, filterMails, formatSize, fullTime, mailTime, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
+import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
 import { shortDate } from '../todo/todos.js';
 
 const whoLabel = (m, folder) => (folder === 'sent' ? '发给 ' + ((m.to || []).join('、') || '（无收件人）') : senderLabel(m));
@@ -34,7 +34,8 @@ function NavItem({ icon: I, label, count, active, onClick, disabled }) {
 }
 
 export function Sidebar({ inbox, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount }) {
-  const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.id, filterMails(inbox.items, f.id).length])), [inbox.items]);
+  const boxes = useMemo(() => mailBoxes(inbox.items), [inbox.items]);
+  const counts = useMemo(() => Object.fromEntries([...FILTERS.map((f) => f.id), ...boxes.map((b) => 'box:' + b)].map((id) => [id, filterMails(inbox.items, id).length])), [inbox.items, boxes]);
   const inMail = page === 'home' || page === 'mail';
   return (
     <div className="flex w-[184px] shrink-0 flex-col pb-2 pl-2">
@@ -42,6 +43,9 @@ export function Sidebar({ inbox, sentCount, filter, onFilter, page, folder, onSe
       <div className="muted mb-1 px-3 text-[12px] font-semibold tracking-wider">收件箱</div>
       {FILTERS.map((f) => (
         <NavItem key={f.id} icon={FILTER_ICON[f.id]} label={f.name} count={counts[f.id]} active={inMail && folder === 'inbox' && filter === f.id} onClick={() => onFilter(f.id)} />
+      ))}
+      {boxes.map((b) => (
+        <NavItem key={b} icon={Folder} label={b} count={counts['box:' + b]} active={inMail && folder === 'inbox' && filter === 'box:' + b} onClick={() => onFilter('box:' + b)} />
       ))}
       <NavItem icon={SendHorizontal} label="已发送" count={sentCount} active={page === 'mail' && folder === 'sent'} onClick={onSent} />
       <div className="muted mb-1 mt-5 px-3 text-[12px] font-semibold tracking-wider">事项</div>
@@ -86,6 +90,7 @@ function MailRow({ m, selected, wide, onClick, folder, todo }) {
         <div className="flex items-center gap-2">
           <span className={`truncate text-[14px] ${!m.seen ? 'font-semibold' : 'font-medium'}`}>{whoLabel(m, folder)}</span>
           <span className="flex-1" />
+          {m.boxName ? <span className="muted flex h-[18px] max-w-[96px] shrink-0 items-center gap-1 rounded-md bg-[var(--panel-2)] px-1.5 text-[11px]"><Folder size={11} className="shrink-0" /><span className="truncate">{m.boxName}</span></span> : null}
           {m.answered ? <CornerUpLeft size={13} className="muted shrink-0" /> : null}
           {m.flagged ? <Star size={13} className="shrink-0 fill-amber-400 text-amber-400" /> : null}
           {m.attachments?.length ? <Paperclip size={13} className="muted shrink-0" /> : null}
@@ -113,7 +118,7 @@ export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, on
   const [unread, setUnread] = useState(false);
   const f = folder === 'sent' ? 'all' : filter;
   const list = useMemo(() => filterMails(inbox.items, f, q, unread), [inbox.items, f, q, unread]);
-  const title = folder === 'sent' ? '已发送' : FILTERS.find((x) => x.id === filter)?.name;
+  const title = folder === 'sent' ? '已发送' : filterName(filter);
   const unreadCount = list.filter((m) => !m.seen).length;
   let lastGroup = null;
   return (

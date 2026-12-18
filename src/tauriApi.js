@@ -32,6 +32,7 @@ export function installTauriApi() {
     storageUsage: () => invoke('storage_usage'),
     storageClean: (days) => invoke('storage_clean', { days }),
     inboxTest: (cfg) => invoke('inbox_test', { cfg }),
+    inboxFolders: (cfg) => invoke('inbox_folders', { cfg }),
     inboxMove: (to) => invoke('inbox_move', { to }),
     openFolder: (path) => invoke('open_folder', { path }),
     pickFolder: () => open({ directory: true, multiple: false, title: '选择邮件存放位置' }),

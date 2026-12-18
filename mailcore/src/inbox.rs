@@ -66,6 +66,8 @@ pub struct MailMeta {
     /// 待办同步邮件（不在列表里显示）；sync_done = 已经导入过
     pub sync: bool,
     pub sync_done: bool,
+    /// 来自收件箱以外的文件夹时，是那个文件夹的名字
+    pub box_name: String,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -78,7 +80,40 @@ struct Index {
     items: Vec<MailMeta>,
 }
 
-fn folder_key(f: &str) -> &'static str { if f == "sent" { "sent" } else { "inbox" } }
+/// folder："inbox" | "sent" | "box:<IMAP 原名>"（收件箱以外要收的文件夹）
+fn folder_key(f: &str) -> String {
+    if f == "sent" { return "sent".into(); }
+    match f.strip_prefix("box:") {
+        Some(b) => {
+            use sha2::Digest;
+            let h = sha2::Sha256::digest(b.as_bytes());
+            format!("box-{}", h.iter().take(6).map(|x| format!("{:02x}", x)).collect::<String>())
+        }
+        None => "inbox".into(),
+    }
+}
+
+// 合并列表里，其它文件夹的邮件 uid 高位放文件夹序号（1..31），低 27 位是真实 uid
+const BOX_SHIFT: u32 = 27;
+const BOX_MASK: u32 = (1 << BOX_SHIFT) - 1;
+fn extra_boxes(cfg: &Config) -> Vec<String> {
+    let mut v: Vec<String> = vec![];
+    for b in &cfg.inbox_folders {
+        let b = b.trim();
+        if b.is_empty() || b.eq_ignore_ascii_case("INBOX") || v.iter().any(|x| x == b) { continue; }
+        v.push(b.to_string());
+    }
+    v.truncate(31);
+    v
+}
+/// 合并列表里的 uid → (真实文件夹, 真实 uid)
+fn resolve(cfg: &Config, folder: &str, uid: u32) -> (String, u32) {
+    let slot = (uid >> BOX_SHIFT) as usize;
+    if folder == "inbox" && slot > 0 {
+        if let Some(b) = extra_boxes(cfg).get(slot - 1) { return (format!("box:{}", b), uid & BOX_MASK); }
+    }
+    (folder.to_string(), uid)
+}
 
 /// 邮件存放根目录
 pub fn mail_root(data: &Path, cfg: &Config) -> PathBuf {
@@ -298,6 +333,7 @@ fn find_sent(s: &mut Session) -> Result<String, String> {
 }
 
 fn mailbox_for(s: &mut Session, idx: &mut Index, folder: &str) -> Result<String, String> {
+    if let Some(b) = folder.strip_prefix("box:") { return Ok(b.to_string()); }
     if folder_key(folder) == "inbox" { return Ok("INBOX".into()); }
     if !idx.mailbox.is_empty() { return Ok(idx.mailbox.clone()); }
     let m = find_sent(s)?;
@@ -475,7 +511,7 @@ fn pending_of(idx: &Index, cfg: &Config) -> usize { idx.items.iter().filter(|m| 
 fn visible(items: &[MailMeta]) -> Vec<MailMeta> { items.iter().filter(|m| !m.sync).cloned().collect() }
 
 /// 本地缓存的邮件列表（不联网）
-pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
+fn cached_one(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
     let idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
@@ -483,7 +519,7 @@ pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
 }
 
 /// 同步列表：已有的刷新已读状态，新邮件只下信头（很快），正文由 prefetch 在后台补
-pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
+fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, folder);
@@ -539,7 +575,7 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
             let ts = f.internal_date().map(|d| d.timestamp()).unwrap_or(0);
             let mut m = meta_from(u, h, f.size.unwrap_or(0), true, ts);
             apply_flags(&mut m, f.flags());
-            if folder_key(folder) == "inbox" && crate::todosync::is_sync_subject(&m.subject) {
+            if folder_key(folder) != "sent" && crate::todosync::is_sync_subject(&m.subject) {
                 m.sync = true;
                 m.partial = false;
             } else {
@@ -557,7 +593,7 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
 }
 
 /// 后台补下载正文（从新到旧，每次一小批）
-pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
+fn prefetch_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, folder);
@@ -601,6 +637,49 @@ pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
         save_index(&root, folder, &idx)?;
     }
     Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync })
+}
+
+/// 收件箱的列表里并进设置里勾选的其它文件夹
+fn merge_boxes(data: &Path, cfg: &Config, folder: &str, mut r: SyncResult) -> SyncResult {
+    if folder != "inbox" { return r; }
+    for (i, b) in extra_boxes(cfg).iter().enumerate() {
+        let c = cached_one(data, cfg, &format!("box:{}", b));
+        r.pending += c.pending;
+        let name = decode_mutf7(b);
+        for mut m in c.items {
+            if m.uid > BOX_MASK { continue; }
+            m.uid |= ((i + 1) as u32) << BOX_SHIFT;
+            m.box_name = name.clone();
+            r.items.push(m);
+        }
+    }
+    r.items.sort_by(|a, b| b.ts.cmp(&a.ts).then(b.uid.cmp(&a.uid)));
+    r
+}
+
+/// 本地缓存的邮件列表（不联网）
+pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
+    merge_boxes(data, cfg, folder, cached_one(data, cfg, folder))
+}
+
+/// 同步列表（收件箱会连同勾选的其它文件夹一起；其它文件夹出错不影响收件箱）
+pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
+    let mut r = sync_one(data, cfg, folder)?;
+    if folder == "inbox" {
+        for b in extra_boxes(cfg) {
+            if let Ok(x) = sync_one(data, cfg, &format!("box:{}", b)) { r.new_count += x.new_count; }
+        }
+    }
+    Ok(merge_boxes(data, cfg, folder, r))
+}
+
+/// 后台补下载正文
+pub fn prefetch(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
+    let r = prefetch_one(data, cfg, folder)?;
+    if folder == "inbox" {
+        for b in extra_boxes(cfg) { let _ = prefetch_one(data, cfg, &format!("box:{}", b)); }
+    }
+    Ok(merge_boxes(data, cfg, folder, r))
 }
 
 /// 下载结果写进列表和本地文件。lite = 这份原文只有正文
@@ -862,7 +941,10 @@ fn raw_of(data: &Path, cfg: &Config, folder: &str, uid: u32) -> Result<(Vec<u8>,
 }
 
 pub fn open(data: &Path, cfg: &Config, folder: &str, uid: u32) -> Result<MailDetail, String> {
-    let (raw, mut meta) = raw_of(data, cfg, folder, uid)?;
+    let (real, ruid) = resolve(cfg, folder, uid);
+    let (raw, mut meta) = raw_of(data, cfg, &real, ruid)?;
+    meta.uid = uid;
+    if let Some(b) = real.strip_prefix("box:") { meta.box_name = decode_mutf7(b); }
     let msg = MessageParser::default().parse(&raw).ok_or("无法解析这封邮件")?;
     meta.partial = false;
     let html_raw = first_html(&msg);
@@ -912,6 +994,8 @@ fn inline_cids(html: &str, msg: &mail_parser::Message) -> String {
 
 /// 已读 / 星标 / 已回复（同时改本地列表）
 pub fn set_flag(data: &Path, cfg: &Config, folder: &str, uid: u32, flag: &str, on: bool) -> Result<(), String> {
+    let (folder, uid) = resolve(cfg, folder, uid);
+    let folder = folder.as_str();
     let name = match flag { "seen" => "\\Seen", "flagged" => "\\Flagged", "answered" => "\\Answered", _ => return Err("未知标记".into()) };
     let root = mail_root(data, cfg);
     let mut idx = load_index(&root, folder);
@@ -929,6 +1013,8 @@ pub fn set_flag(data: &Path, cfg: &Config, folder: &str, uid: u32, flag: &str, o
 
 /// 附件：dest 为空时返回邮件目录里那份附件的路径（用来直接打开），否则另存到 dest
 pub fn save_attachment(data: &Path, cfg: &Config, folder: &str, uid: u32, idx: usize, dest: Option<&Path>) -> Result<PathBuf, String> {
+    let (folder, uid) = resolve(cfg, folder, uid);
+    let folder = folder.as_str();
     let (raw, meta) = raw_of(data, cfg, folder, uid)?;
     let msg = MessageParser::default().parse(&raw).ok_or("无法解析这封邮件")?;
     let p = msg.attachments().nth(idx).ok_or("找不到这个附件")?;
@@ -936,7 +1022,7 @@ pub fn save_attachment(data: &Path, cfg: &Config, folder: &str, uid: u32, idx: u
     if !local.is_file() {
         let bytes = match placeholder(p) {
             Some((sec, _)) => {
-                let mailbox = if folder_key(folder) == "inbox" { "INBOX".to_string() } else {
+                let mailbox = if let Some(b) = folder.strip_prefix("box:") { b.to_string() } else if folder_key(folder) == "inbox" { "INBOX".to_string() } else {
                     let root = mail_root(data, cfg);
                     let mut ix = load_index(&root, folder);
                     if ix.mailbox.is_empty() { let mut s = connect(cfg)?; let m = mailbox_for(&mut s, &mut ix, folder)?; let _ = s.logout(); m } else { ix.mailbox }
@@ -1027,7 +1113,10 @@ pub fn clean(data: &Path, cfg: &Config, days: u32) -> Result<u64, String> {
     let root = mail_root(data, cfg);
     let cut = chrono::Local::now().timestamp() - days as i64 * 86400;
     let mut freed = 0u64;
-    for folder in ["inbox", "sent"] {
+    let mut folders = vec!["inbox".to_string(), "sent".to_string()];
+    folders.extend(extra_boxes(cfg).into_iter().map(|b| format!("box:{}", b)));
+    for folder in folders.iter() {
+        let folder = folder.as_str();
         let mut idx = load_index(&root, folder);
         let mut changed = false;
         for m in idx.items.iter_mut().filter(|m| m.ts < cut && !m.path.is_empty() && !m.attachments.is_empty()) {
@@ -1078,14 +1167,32 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
 pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
     if !crate::todosync::ready(cfg) { return Ok((vec![], vec![])); }
     if cfg.todo_sync_recv.custom { return sync_pull_custom(data, cfg); }
+    let mut uids = vec![];
+    let mut out = vec![];
+    let mut boxes = vec!["inbox".to_string()];
+    boxes.extend(extra_boxes(cfg).into_iter().map(|b| format!("box:{}", b)));
+    for (slot, folder) in boxes.iter().enumerate() {
+        match sync_pull_one(data, cfg, folder) {
+            Ok((u, o)) => {
+                uids.extend(u.into_iter().map(|x| if slot == 0 { x } else { x | ((slot as u32) << BOX_SHIFT) }));
+                out.extend(o);
+            }
+            Err(e) => if slot == 0 { return Err(e) },
+        }
+    }
+    Ok((uids, out))
+}
+
+fn sync_pull_one(data: &Path, cfg: &Config, folder: &str) -> Result<(Vec<u32>, Vec<serde_json::Value>), String> {
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
-    let mut idx = load_index(&root, "inbox");
+    let mut idx = load_index(&root, folder);
     if idx.account != account_key(cfg) { return Ok((vec![], vec![])); }
     let todo: Vec<u32> = idx.items.iter().filter(|m| m.sync && !m.sync_done).map(|m| m.uid).collect();
     if todo.is_empty() { return Ok((vec![], vec![])); }
     let mut s = connect(cfg)?;
-    s.select("INBOX").map_err(|e| format!("打开收件箱失败：{}", e))?;
+    let mailbox = mailbox_for(&mut s, &mut idx, folder)?;
+    s.select(&mailbox).map_err(|e| format!("打开收件箱失败：{}", e))?;
     let mut uids = vec![];
     let mut out = vec![];
     let mut bad = 0;
@@ -1105,7 +1212,7 @@ pub fn sync_pull(data: &Path, cfg: &Config) -> Result<(Vec<u32>, Vec<serde_json:
     let _ = s.logout();
     // 服务器没给正文的也不再反复下载
     for m in idx.items.iter_mut().filter(|m| todo.contains(&m.uid) && !uids.contains(&m.uid)) { m.sync_done = true; }
-    save_index(&root, "inbox", &idx)?;
+    save_index(&root, folder, &idx)?;
     if bad > 0 {
         crate::todosync::note_received(data, 0, Some(format!("收到 {} 封同步邮件但解不开：请确认两端的同步口令一致", bad)));
     }
@@ -1165,7 +1272,29 @@ pub fn sync_ack(data: &Path, cfg: &Config, uids: &[u32]) -> Result<(), String> {
     }
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let root = mail_root(data, cfg);
-    let mut idx = load_index(&root, "inbox");
-    for m in idx.items.iter_mut().filter(|m| uids.contains(&m.uid)) { m.sync_done = true; }
-    save_index(&root, "inbox", &idx)
+    let mut by_folder: HashMap<String, Vec<u32>> = HashMap::new();
+    for &u in uids {
+        let (f, r) = resolve(cfg, "inbox", u);
+        by_folder.entry(f).or_default().push(r);
+    }
+    for (folder, list) in by_folder {
+        let mut idx = load_index(&root, &folder);
+        for m in idx.items.iter_mut().filter(|m| list.contains(&m.uid)) { m.sync_done = true; }
+        save_index(&root, &folder, &idx)?;
+    }
+    Ok(())
+}
+
+/// 服务器上的全部文件夹：(原名, 显示名)，设置里勾选要收哪些用
+pub fn list_folders(cfg: &Config) -> Result<Vec<(String, String)>, String> {
+    let mut s = connect(cfg)?;
+    let names = s.list(None, Some("*")).map_err(|e| format!("读取文件夹失败：{}", e))?;
+    let mut out = vec![];
+    for n in names.iter() {
+        if n.attributes().iter().any(|a| matches!(a, imap::types::NameAttribute::NoSelect)) { continue; }
+        out.push((n.name().to_string(), decode_mutf7(n.name())));
+    }
+    drop(names);
+    let _ = s.logout();
+    Ok(out)
 }

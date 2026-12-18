@@ -88,11 +88,15 @@ export const FILTERS = [
   { id: '7d', name: '近一周', days: 7 },
   { id: 'all', name: '全部', days: 0 },
 ];
+/** 收件箱以外勾选收取的文件夹（列表里 boxName 不为空的邮件），按出现顺序 */
+export const mailBoxes = (items) => [...new Set(items.map((m) => m.boxName).filter(Boolean))];
+export const filterName = (id) => (id?.startsWith('box:') ? id.slice(4) : FILTERS.find((x) => x.id === id)?.name);
 export function filterMails(items, filter, query = '', unreadOnly = false) {
-  const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
+  const box = filter?.startsWith('box:') ? filter.slice(4) : null;
+  const f = FILTERS.find((x) => x.id === filter) || (box ? FILTERS[3] : FILTERS[0]);
   const from = f.days ? startOfDay() - (f.days - 1) * 86400 : 0;
   const q = query.trim().toLowerCase();
-  return items.filter((m) => m.ts >= from && (!unreadOnly || !m.seen) && (!q || [m.subject, m.fromName, m.fromAddr, m.snippet, ...(m.attachments || [])].join(' ').toLowerCase().includes(q)));
+  return items.filter((m) => m.ts >= from && (!box || m.boxName === box) && (!unreadOnly || !m.seen) && (!q || [m.subject, m.fromName, m.fromAddr, m.snippet, ...(m.attachments || [])].join(' ').toLowerCase().includes(q)));
 }
 export const senderLabel = (m) => m.fromName || m.fromAddr || '（未知发件人）';
 

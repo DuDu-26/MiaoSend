@@ -21,7 +21,7 @@ import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
-import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
+import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID, mailBoxes } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
 
@@ -578,7 +578,8 @@ function MobileShell(p) {
       </div>
     );
   } else if (view === 'home' || view === 'mail') {
-    const chips = [...FILTERS.map((f) => [f.id, f.name]), ['sent', '已发送']];
+    // 时间筛选 + 勾选收取的其他文件夹（如 top）+ 已发送
+    const chips = [...FILTERS.map((f) => [f.id, f.name]), ...mailBoxes(inbox.items).map((b) => ['box:' + b, b]), ['sent', '已发送']];
     const cur = folder === 'sent' ? 'sent' : filter;
     body = (
       <>

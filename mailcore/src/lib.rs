@@ -59,6 +59,8 @@ pub struct Config {
     pub inbox_days: u32,
     /// 是否启用收信
     pub inbox_enabled: bool,
+    /// 收件箱以外也要收的文件夹（IMAP 原名，如 top），和收件箱合在一个列表里
+    pub inbox_folders: Vec<String>,
     /// 邮件存放位置，留空时放在数据目录的 mail 下
     pub mail_dir: String,
     /// 邮件归类：sender（按发件人）| month（按月份）
@@ -152,6 +154,7 @@ impl Default for Config {
             imap_security: "ssl".into(),
             inbox_days: 60,
             inbox_enabled: true,
+            inbox_folders: vec![],
             mail_dir: String::new(),
             mail_group: "sender".into(),
             attach_mode: "auto".into(),

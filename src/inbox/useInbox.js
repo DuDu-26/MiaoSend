@@ -17,7 +17,7 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
   const [root, setRoot] = useState('');
   const busy = useRef(false);
   const filling = useRef(false);
-  const key = cfg ? [cfg.inboxEnabled, cfg.imapHost, cfg.imapPort, cfg.imapSecurity, cfg.smtpHost, cfg.userName, cfg.password, cfg.inboxDays, cfg.mailDir, cfg.attachMode].join('|') : '';
+  const key = cfg ? [cfg.inboxEnabled, cfg.imapHost, cfg.imapPort, cfg.imapSecurity, cfg.smtpHost, cfg.userName, cfg.password, cfg.inboxDays, cfg.mailDir, cfg.attachMode, (cfg.inboxFolders || []).join(',')].join('|') : '';
 
   // 后台补正文：一批一批下，每批下完刷新列表
   const fill = useCallback(async () => {
