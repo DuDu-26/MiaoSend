@@ -135,15 +135,15 @@ export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, on
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 pl-4 pr-2">
-        <span className="text-[16px] font-semibold">{title}</span>
-        {folder !== 'sent' && unreadCount ? <span className="muted text-[13px]">{unreadCount} 封未读</span> : null}
-        {folder === 'sent' ? <span className="muted text-[13px]">{list.length} 封</span> : null}
+        <span className="shrink-0 whitespace-nowrap text-[16px] font-semibold">{title}</span>
+        {folder !== 'sent' && unreadCount ? <span className="muted shrink-0 whitespace-nowrap text-[13px]">{unreadCount} 封未读</span> : null}
+        {folder === 'sent' ? <span className="muted shrink-0 whitespace-nowrap text-[13px]">{list.length} 封</span> : null}
         <span className="flex-1" />
-        <div className="relative">
+        <div className="relative min-w-0 shrink">
           <Search size={14} className="muted pointer-events-none absolute inset-y-0 left-2.5 my-auto" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索" className={`field h-8 rounded-lg pl-8 text-[13px] ${IS_ANDROID ? 'w-[96px] focus:w-[140px]' : 'w-[132px] focus:w-[180px]'}`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索" className={`field h-8 rounded-lg max-w-full pl-8 text-[13px] ${IS_ANDROID ? 'w-[96px] focus:w-[140px]' : 'w-[132px] focus:w-[180px]'}`} />
         </div>
-        {folder !== 'sent' ? <button className={`btn h-8 px-2.5 text-[13px] ${unread ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} onClick={() => setUnread((v) => !v)}>仅未读</button> : null}
+        {folder !== 'sent' ? <button className={`btn h-8 shrink-0 whitespace-nowrap px-2.5 text-[13px] ${unread ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} onClick={() => setUnread((v) => !v)}>仅未读</button> : null}
         {boxes.length && !f?.startsWith('box:') ? (
           <div className="relative">
             <button className={`btn icon-btn h-8 w-8 ${hiding ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} title="选择显示哪些文件夹" onClick={() => setBoxMenu((v) => !v)}><ListFilter size={16} /></button>
