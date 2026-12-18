@@ -21,7 +21,7 @@ import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
-import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID, mailBoxes } from './util.js';
+import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
 
@@ -496,7 +496,7 @@ export default function App() {
           {view === 'home' && (
             <>
               <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} boxFolders={cfg.inboxFolders} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
               </div>
               <div className="flex w-[300px] shrink-0 flex-col gap-2">
                 <MiniMonth todos={todos} onOpen={() => { setPlanDay(null); setView('cal'); }} onDay={(d) => { setPlanDay(d); setView('cal'); }} />
@@ -507,7 +507,7 @@ export default function App() {
           {view === 'mail' && (
             <>
               <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
               </div>
               <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)}
                 onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
@@ -579,7 +579,7 @@ function MobileShell(p) {
     );
   } else if (view === 'home' || view === 'mail') {
     // 时间筛选 + 勾选收取的其他文件夹（如 top）+ 已发送
-    const chips = [...FILTERS.map((f) => [f.id, f.name]), ...mailBoxes(inbox.items, cfg.inboxFolders).map((b) => ['box:' + b, b]), ['sent', '已发送']];
+    const chips = [...FILTERS.map((f) => [f.id, f.name]), ['sent', '已发送']];
     const cur = folder === 'sent' ? 'sent' : filter;
     body = (
       <>
@@ -589,7 +589,7 @@ function MobileShell(p) {
         </>)}
         <ChipBar chips={chips} cur={cur} onPick={(id) => { setSelected(null); if (id === 'sent') { setFolder('sent'); setView('mail'); } else { setFilter(id); setFolder('inbox'); setView('home'); } }} />
         <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[var(--panel)]">
-          <MailList inbox={box} filter={filter} selected={null} onSelect={(m) => { setSelected(m.uid); setView('mail'); }} todoOf={todoOf} onSettings={() => openSettings('inbox')} />
+          <MailList inbox={box} filter={filter} selected={null} onSelect={(m) => { setSelected(m.uid); setView('mail'); }} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
         </div>
       </>
     );

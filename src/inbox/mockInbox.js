@@ -14,7 +14,7 @@ const D = [
 ];
 export const MOCK_MAILS = D.map(([fromName, fromAddr, subject, snippet, ts, seen, attachments, html], i) => ({
   uid: 100 - i, fromName, fromAddr, subject, snippet, ts: Math.min(ts, now - 60 * (i + 1)), date: '', seen, answered: false, flagged: false,
-  size: 40000, attachments, partial: false, messageId: `m${i}@cncc.cn`, html: !!html, to: ['张三'],
+  size: 40000, attachments, partial: false, messageId: `m${i}@cncc.cn`, html: !!html, to: ['张三'], boxName: i === 1 ? '工作TOP' : '',
 }));
 export function mockDetail(uid) {
   const m = [...MOCK_MAILS, ...MOCK_SENT].find((x) => x.uid === uid);

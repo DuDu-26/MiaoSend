@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
   AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, Folder, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
-  Mail, Maximize2, Paperclip, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
+  Mail, Maximize2, Paperclip, ListFilter, Check, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
 import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
@@ -90,7 +90,7 @@ function MailRow({ m, selected, wide, onClick, folder, todo }) {
         <div className="flex items-center gap-2">
           <span className={`truncate text-[14px] ${!m.seen ? 'font-semibold' : 'font-medium'}`}>{whoLabel(m, folder)}</span>
           <span className="flex-1" />
-          {m.boxName ? <span className="muted flex h-[18px] max-w-[96px] shrink-0 items-center gap-1 rounded-md bg-[var(--panel-2)] px-1.5 text-[11px]"><Folder size={11} className="shrink-0" /><span className="truncate">{m.boxName}</span></span> : null}
+          {m.boxName ? <span className="flex h-[18px] max-w-[96px] shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium" style={{ color: avatarColor(m.boxName), background: `color-mix(in srgb, ${avatarColor(m.boxName)} 13%, transparent)` }}><Folder size={11} className="shrink-0" /><span className="truncate">{m.boxName}</span></span> : null}
           {m.answered ? <CornerUpLeft size={13} className="muted shrink-0" /> : null}
           {m.flagged ? <Star size={13} className="shrink-0 fill-amber-400 text-amber-400" /> : null}
           {m.attachments?.length ? <Paperclip size={13} className="muted shrink-0" /> : null}
@@ -112,12 +112,23 @@ function MailRow({ m, selected, wide, onClick, folder, todo }) {
   );
 }
 
-export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, onSettings, todoOf }) {
+// 合并列表里显示哪些文件夹（''＝收件箱），记在本机
+const HIDDEN_BOXES = 'miaosend.hiddenBoxes';
+const readHidden = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_BOXES) || '[]'); } catch { return []; } };
+
+export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, onSettings, todoOf, boxFolders }) {
   const folder = inbox.folder;
   const [q, setQ] = useState('');
   const [unread, setUnread] = useState(false);
+  const [hidden, setHiddenState] = useState(readHidden);
+  const [boxMenu, setBoxMenu] = useState(false);
+  const setHidden = (v) => { setHiddenState(v); localStorage.setItem(HIDDEN_BOXES, JSON.stringify(v)); };
+  const boxes = folder === 'sent' ? [] : mailBoxes(inbox.items, boxFolders || []);
   const f = folder === 'sent' ? 'all' : filter;
-  const list = useMemo(() => filterMails(inbox.items, f, q, unread), [inbox.items, f, q, unread]);
+  // 所有勾选的文件夹都并进今日 / 近几天，只按时间排；筛选按钮里可以只看某几个文件夹
+  const list = useMemo(() => filterMails(inbox.items, f, q, unread).filter((m) => folder === 'sent' || f?.startsWith('box:') || !hidden.includes(m.boxName || '')),
+    [inbox.items, f, q, unread, hidden, folder]);
+  const hiding = boxes.length > 0 && ['', ...boxes].some((b) => hidden.includes(b));
   const title = folder === 'sent' ? '已发送' : filterName(filter);
   const unreadCount = list.filter((m) => !m.seen).length;
   let lastGroup = null;
@@ -130,9 +141,34 @@ export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, on
         <span className="flex-1" />
         <div className="relative">
           <Search size={14} className="muted pointer-events-none absolute inset-y-0 left-2.5 my-auto" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索" className="field h-8 w-[132px] rounded-lg pl-8 text-[13px] focus:w-[180px]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="搜索" className={`field h-8 rounded-lg pl-8 text-[13px] ${IS_ANDROID ? 'w-[96px] focus:w-[140px]' : 'w-[132px] focus:w-[180px]'}`} />
         </div>
         {folder !== 'sent' ? <button className={`btn h-8 px-2.5 text-[13px] ${unread ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} onClick={() => setUnread((v) => !v)}>仅未读</button> : null}
+        {boxes.length && !f?.startsWith('box:') ? (
+          <div className="relative">
+            <button className={`btn icon-btn h-8 w-8 ${hiding ? 'bg-accent-soft text-accent' : 'btn-ghost'}`} title="选择显示哪些文件夹" onClick={() => setBoxMenu((v) => !v)}><ListFilter size={16} /></button>
+            {boxMenu ? (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setBoxMenu(false)} />
+                <div className="panel absolute right-0 top-10 z-40 w-[210px] overflow-hidden rounded-2xl border hairline p-1.5 shadow-xl">
+                  <div className="muted px-2.5 pb-1 pt-1.5 text-[12px]">显示这些文件夹的邮件</div>
+                  {['', ...boxes].map((b) => {
+                    const on = !hidden.includes(b);
+                    return (
+                      <button key={b || 'inbox'} className="flex h-10 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-[14px] hover:bg-[var(--panel-2)]"
+                        onClick={() => { const next = on ? [...hidden, b] : hidden.filter((x) => x !== b); if (['', ...boxes].every((x) => next.includes(x))) return; setHidden(next); }}>
+                        <span className={`flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border ${on ? 'border-transparent bg-accent text-white' : 'border-[var(--line-strong)]'}`}>{on ? <Check size={13} strokeWidth={3} /> : null}</span>
+                        {b ? <Folder size={15} style={{ color: avatarColor(b) }} /> : <Inbox size={15} className="text-accent" />}
+                        <span className="min-w-0 flex-1 truncate">{b || '收件箱'}</span>
+                      </button>
+                    );
+                  })}
+                  {hiding ? <button className="link w-full px-2.5 py-2 text-left text-[13px]" onClick={() => { setHidden([]); setBoxMenu(false); }}>全部显示</button> : null}
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
         {onExpand ? <button className="btn btn-ghost icon-btn h-8 w-8" title="展开邮箱" onClick={onExpand}><Maximize2 size={15} /></button> : null}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
