@@ -107,7 +107,13 @@ fn save_index(root: &Path, folder: &str, idx: &Index) -> Result<(), String> {
 fn account_key(cfg: &Config) -> String { format!("{}@{}", cfg.user_name.trim(), imap_host(cfg)) }
 pub fn imap_host(cfg: &Config) -> String {
     let h = cfg.imap_host.trim();
-    if h.is_empty() { cfg.smtp_host.trim().to_string() } else { h.to_string() }
+    if !h.is_empty() { return h.to_string(); }
+    // 没单独填收信服务器：smtp.xxx 换成 imap.xxx（如 smtp.vip.163.com → imap.vip.163.com），内网 mail.xxx 这类原样用
+    let sm = cfg.smtp_host.trim();
+    match sm.get(..5) {
+        Some(p) if p.eq_ignore_ascii_case("smtp.") => format!("imap.{}", &sm[5..]),
+        _ => sm.to_string(),
+    }
 }
 pub fn imap_ready(cfg: &Config) -> bool {
     !imap_host(cfg).is_empty() && !cfg.user_name.trim().is_empty() && !cfg.password.is_empty()
@@ -118,6 +124,45 @@ trait Stream: Read + Write {}
 impl<T: Read + Write> Stream for T {}
 type Session = imap::Session<Box<dyn Stream>>;
 
+/// 发 IMAP ID 时用：imap 库解析不了服务器回的 "* ID (...)" 行，会把后面的 "aN OK" 留在连接里，
+/// 下一条命令就对不上号（标签 a2/a3 不一致直接报错）。打开开关期间把 "* ID" 行滤掉。
+struct IdFilter {
+    inner: Box<dyn Stream>,
+    on: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    partial: Vec<u8>,
+    ready: Vec<u8>,
+}
+impl Read for IdFilter {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        use std::sync::atomic::Ordering;
+        loop {
+            if !self.ready.is_empty() {
+                let n = buf.len().min(self.ready.len());
+                buf[..n].copy_from_slice(&self.ready[..n]);
+                self.ready.drain(..n);
+                return Ok(n);
+            }
+            if !self.on.load(Ordering::Relaxed) {
+                if !self.partial.is_empty() { self.ready = std::mem::take(&mut self.partial); continue; }
+                return self.inner.read(buf);
+            }
+            let mut tmp = [0u8; 4096];
+            let n = self.inner.read(&mut tmp)?;
+            if n == 0 { self.ready = std::mem::take(&mut self.partial); if self.ready.is_empty() { return Ok(0); } continue; }
+            self.partial.extend_from_slice(&tmp[..n]);
+            while let Some(i) = self.partial.iter().position(|&b| b == b'\n') {
+                let line: Vec<u8> = self.partial.drain(..=i).collect();
+                let drop = line.len() >= 5 && line[..5].eq_ignore_ascii_case(b"* ID ");
+                if !drop { self.ready.extend_from_slice(&line); }
+            }
+        }
+    }
+}
+impl Write for IdFilter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> { self.inner.write(buf) }
+    fn flush(&mut self) -> std::io::Result<()> { self.inner.flush() }
+}
+
 fn tls(cfg: &Config) -> Result<native_tls::TlsConnector, String> {
     native_tls::TlsConnector::builder()
         .danger_accept_invalid_certs(cfg.ignore_cert_errors)
@@ -127,7 +172,9 @@ fn tls(cfg: &Config) -> Result<native_tls::TlsConnector, String> {
         .map_err(|e| format!("TLS 初始化失败：{}", e))
 }
 
-fn connect(cfg: &Config) -> Result<Session, String> {
+fn connect(cfg: &Config) -> Result<Session, String> { connect_with(cfg, true) }
+fn connect_plain(cfg: &Config) -> Result<Session, String> { connect_with(cfg, false) }
+fn connect_with(cfg: &Config, send_id: bool) -> Result<Session, String> {
     let host = imap_host(cfg);
     if host.is_empty() { return Err("请先在设置里填写收信服务器".into()); }
     if cfg.user_name.trim().is_empty() { return Err("请先在设置里填写账号和密码".into()); }
@@ -160,6 +207,8 @@ fn connect(cfg: &Config) -> Result<Session, String> {
         }
         _ => Box::new(tls(cfg)?.connect(&host, tcp).map_err(|e| explain(&e.to_string()))?),
     };
+    let id_on = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stream: Box<dyn Stream> = Box::new(IdFilter { inner: stream, on: id_on.clone(), partial: vec![], ready: vec![] });
     let mut c = imap::Client::new(stream);
     if !greeted {
         c.read_greeting().map_err(|e| explain(&e.to_string()))?;
@@ -171,8 +220,12 @@ fn connect(cfg: &Config) -> Result<Session, String> {
         } else { explain(&m) }
     })?;
     // 163/126 等网易邮箱要求客户端先报身份（IMAP ID），否则选文件夹时报 Unsafe Login；不支持的服务器忽略
-    if host.ends_with("163.com") || host.ends_with("126.com") || host.ends_with("yeah.net") || host.ends_with("188.com") {
-        let _ = s.run_command_and_check_ok("ID (\"name\" \"MiaoSend\" \"version\" \"2\" \"vendor\" \"MiaoSend\")");
+    if send_id && (host.ends_with("163.com") || host.ends_with("126.com") || host.ends_with("yeah.net") || host.ends_with("188.com")) {
+        id_on.store(true, std::sync::atomic::Ordering::Relaxed);
+        let r = s.run_command_and_check_ok("ID (\"name\" \"MiaoSend\" \"version\" \"2\" \"vendor\" \"MiaoSend\")");
+        id_on.store(false, std::sync::atomic::Ordering::Relaxed);
+        // 出错时连接里可能还有残留，重新连一次且不再发 ID
+        if r.is_err() { return connect_plain(cfg); }
     }
     Ok(s)
 }
