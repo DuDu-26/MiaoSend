@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
   Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo, CalendarDays,
-  Inbox, PenSquare, RefreshCw,
+  Inbox, PenSquare, RefreshCw, GripVertical,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
 import { MailList, Reader, Sidebar } from './views/Mail.jsx';
@@ -587,12 +587,7 @@ function MobileShell(p) {
           <button className={iconBtn} aria-label="收信" onClick={() => box.sync(true)} disabled={box.syncing}><RefreshCw size={20} className={box.syncing ? 'animate-spin' : ''} /></button>
           <button className={iconBtn} aria-label="写信" onClick={() => setView('compose')}><PenSquare size={20} /></button>
         </>)}
-        <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-          {chips.map(([id, name]) => (
-            <button key={id} onClick={() => { setSelected(null); if (id === 'sent') { setFolder('sent'); setView('mail'); } else { setFilter(id); setFolder('inbox'); setView('home'); } }}
-              className={`h-8 shrink-0 rounded-full px-3.5 text-[13.5px] ${cur === id ? 'bg-accent font-medium text-white' : 'border border-[var(--line)] bg-[var(--panel)]'}`}>{name}</button>
-          ))}
-        </div>
+        <ChipBar chips={chips} cur={cur} onPick={(id) => { setSelected(null); if (id === 'sent') { setFolder('sent'); setView('mail'); } else { setFilter(id); setFolder('inbox'); setView('home'); } }} />
         <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[var(--panel)]">
           <MailList inbox={box} filter={filter} selected={null} onSelect={(m) => { setSelected(m.uid); setView('mail'); }} todoOf={todoOf} onSettings={() => openSettings('inbox')} />
         </div>
@@ -641,6 +636,52 @@ function MobileShell(p) {
         </nav>
       ) : null}
       {dialogs}
+    </div>
+  );
+}
+
+// 邮件页的筛选标签：长按进入排序，拖动调整顺序，顺序记在本机
+const CHIP_ORDER = 'miaosend.chipOrder';
+function ChipBar({ chips, cur, onPick }) {
+  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(CHIP_ORDER) || '[]'); } catch { return []; } });
+  const [sorting, setSorting] = useState(false);
+  const press = useRef(null);
+  // 按保存的顺序排，新出现的标签（比如刚勾选的文件夹）排在后面
+  const rank = (id) => { const i = order.indexOf(id); return i < 0 ? 1000 + chips.findIndex((c) => c[0] === id) : i; };
+  const sorted = [...chips].sort((a, b) => rank(a[0]) - rank(b[0]));
+  const ids = sorted.map((c) => c[0]);
+  const save = (next) => { setOrder(next); localStorage.setItem(CHIP_ORDER, JSON.stringify(next)); };
+  const startPress = () => { clearTimeout(press.current); press.current = setTimeout(() => { setSorting(true); navigator.vibrate?.(15); }, 450); };
+  const cancelPress = () => clearTimeout(press.current);
+  const chipCls = (on) => `h-8 shrink-0 select-none rounded-full px-3.5 text-[13.5px] ${on ? 'bg-accent font-medium text-white' : 'border border-[var(--line)] bg-[var(--panel)]'}`;
+
+  if (sorting) {
+    return (
+      <div className="shrink-0 px-4 pb-2">
+        <div className="mb-1.5 flex items-center text-[12.5px]">
+          <span className="muted flex-1">拖动标签调整顺序</span>
+          <button className="link" onClick={() => save([])}>恢复默认</button>
+          <button className="ml-4 font-semibold text-accent" onClick={() => setSorting(false)}>完成</button>
+        </div>
+        {/* 排序时竖着排，按住右边的把手上下拖 */}
+        <Reorder.Group axis="y" values={ids} onReorder={save} className="panel overflow-hidden rounded-2xl border hairline">
+          {sorted.map(([id, name]) => (
+            <Reorder.Item key={id} value={id} whileDrag={{ scale: 1.02, zIndex: 10, boxShadow: '0 10px 24px -8px rgba(0,0,0,.35)' }}
+              className="hairline relative flex h-12 select-none items-center gap-3 border-b bg-[var(--panel)] px-4 text-[14.5px] last:border-b-0" style={{ touchAction: 'none' }}>
+              <span className="flex-1">{name}</span>
+              <GripVertical size={18} className="muted" />
+            </Reorder.Item>
+          ))}
+        </Reorder.Group>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+      {sorted.map(([id, name]) => (
+        <button key={id} onClick={() => onPick(id)} onPointerDown={startPress} onPointerUp={cancelPress} onPointerLeave={cancelPress} onPointerCancel={cancelPress}
+          onContextMenu={(e) => e.preventDefault()} className={chipCls(cur === id)}>{name}</button>
+      ))}
     </div>
   );
 }
