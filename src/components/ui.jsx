@@ -1,4 +1,4 @@
-import { extColor } from '../util.js';
+import { extColor, IS_ANDROID } from '../util.js';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FileText, MessageSquareText, X } from 'lucide-react';
@@ -22,10 +22,11 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="dialog-overlay fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px]" />
         {/* 用 flex 居中，不用 translate：旧版 WebView2 / 麒麟的 WebKit 上 translate 和动画叠加会让弹窗从右下角飞进来 */}
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+        {/* 手机上铺满全屏，让出状态栏、导航栏和键盘 */}
+        <div className={`pointer-events-none fixed inset-0 z-50 flex items-center justify-center ${IS_ANDROID ? 'mobile-sheet' : 'p-4'}`}>
           <DialogPrimitive.Content
-            className="dialog-content panel pointer-events-auto flex max-h-full w-full flex-col rounded-2xl shadow-2xl outline-none"
-            style={{ maxWidth: width, height: height ? `min(${height}px, calc(100vh - 32px))` : undefined }}
+            className={`dialog-content panel pointer-events-auto flex max-h-full w-full flex-col outline-none ${IS_ANDROID ? 'h-full' : 'rounded-2xl shadow-2xl'}`}
+            style={IS_ANDROID ? undefined : { maxWidth: width, height: height ? `min(${height}px, calc(100vh - 32px))` : undefined }}
             onOpenAutoFocus={(e) => e.preventDefault()}
           >
             <div className="flex items-center justify-between gap-4 px-5 pb-3 pt-4">

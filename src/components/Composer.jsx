@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, CloudUpload, Paperclip, Send, X } from 'lucide-react';
 import { FileBadge } from './ui.jsx';
-import { formatSize } from '../util.js';
+import { formatSize, IS_ANDROID } from '../util.js';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
@@ -132,7 +132,7 @@ export default function Composer({ text, onText, onSubmit, files, onRemove, onPi
     >
       {empty && <div aria-hidden className="drop-glow pointer-events-none absolute inset-0" />}
       <div className="relative px-5 pt-4">
-        <AutoText value={text} onChange={onText} onSubmit={onSubmit} disabled={busy} minRows={files.length ? 2 : 4} placeholder="写点文字，或把文件拖进来…" />
+        <AutoText value={text} onChange={onText} onSubmit={onSubmit} disabled={busy} minRows={files.length ? 2 : 4} placeholder={IS_ANDROID ? '写点文字，或添加文件…' : '写点文字，或把文件拖进来…'} />
       </div>
       <AnimatePresence initial={false}>
         {files.length > 0 && (
@@ -151,7 +151,7 @@ export default function Composer({ text, onText, onSubmit, files, onRemove, onPi
           className="flex h-8 items-center gap-1.5 rounded-full bg-accent-soft px-3 text-[13px] font-medium text-accent transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_18%,transparent)]">
           <Paperclip size={15} /> 添加文件
         </button>
-        {empty && <span className="muted text-[13px]">或直接拖进来</span>}
+        {empty && <span className="muted text-[13px]">{IS_ANDROID ? '也可以在别的应用里分享到妙传' : '或直接拖进来'}</span>}
         <div className="flex-1" />
         {(text || files.length > 0) && (
           <span className="muted text-[12px] tabular-nums">

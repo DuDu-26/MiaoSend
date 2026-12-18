@@ -232,6 +232,7 @@ include!("../../shared/inbox_commands.rs");
 
 // ---------------- 托盘 / 关闭 / 开机自启 ----------------
 fn show_main(app: &AppHandle) {
+    #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -241,6 +242,7 @@ fn show_main(app: &AppHandle) {
 
 #[tauri::command]
 fn hide_to_tray(app: AppHandle) {
+    #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
@@ -324,6 +326,27 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+/// 安卓原生能力（写手机日历、分享、选文件、打开附件），转给 Kotlin 插件
+#[tauri::command]
+async fn android_call(app: AppHandle, method: String, args: Option<Value>) -> Result<Value, String> {
+    #[cfg(target_os = "android")]
+    {
+        let h = app.try_state::<tauri_plugin_miaosend::Native<tauri::Wry>>().ok_or("安卓组件没有加载")?.0.clone();
+        let native = tauri_plugin_miaosend::Native(h);
+        return tauri::async_runtime::spawn_blocking(move || native.call(&method, args.unwrap_or(json!({}))))
+            .await
+            .unwrap_or_else(|e| Err(e.to_string()));
+    }
+    #[allow(unreachable_code)]
+    { let _ = (app, method, args); Err("只在安卓上可用".into()) }
+}
+
+/// 安卓：用流量时“仅 Wi-Fi 下自动下载附件”生效
+#[tauri::command]
+fn set_metered(metered: bool) {
+    mailcore::inbox::METERED.store(metered, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     todo_sync_before_exit(&app);
@@ -358,12 +381,22 @@ pub fn run() {
             Some(vec!["--hidden"]),
         ));
     }
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(tauri_plugin_miaosend::init());
+    }
     let start_hidden = args.iter().any(|a| a == "--hidden");
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .manage(pending)
         .setup(move |app| {
+            #[cfg(target_os = "android")]
+            {
+                // 安卓没有公共临时目录：出错记录放应用缓存；密码密钥放应用私有目录
+                if let Ok(c) = app.path().app_cache_dir() { let _ = std::fs::create_dir_all(&c); std::env::set_var("TMPDIR", c); }
+                secret::set_key_dir(data_dir(app.handle()));
+            }
             #[cfg(desktop)]
             setup_tray(app)?;
             // 开机自启时只待在托盘，不弹窗口
@@ -393,7 +426,7 @@ pub fn run() {
             inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_move, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
             last_crash, todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history,
-            hide_to_tray, get_autostart, set_autostart, quit
+            hide_to_tray, get_autostart, set_autostart, quit, android_call, set_metered
         ])
         .run(tauri::generate_context!())
         .expect("启动失败");

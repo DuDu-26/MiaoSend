@@ -1,0 +1,13 @@
+[package]
+name = "tauri-plugin-miaosend"
+version = "0.1.0"
+edition = "2021"
+description = "妙传安卓端：写入手机日历、分享到妙传、选文件、打开附件"
+links = "tauri-plugin-miaosend"
+
+[dependencies]
+tauri = { version = "2" }
+serde_json = "1"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

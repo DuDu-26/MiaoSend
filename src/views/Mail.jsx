@@ -7,7 +7,7 @@ import {
   Mail, Maximize2, Paperclip, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
-import { avatarColor, dayGroup, FILTERS, filterMails, formatSize, fullTime, mailTime, senderLabel, timeAgo } from '../util.js';
+import { avatarColor, dayGroup, FILTERS, filterMails, formatSize, fullTime, mailTime, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
 import { shortDate } from '../todo/todos.js';
 
 const whoLabel = (m, folder) => (folder === 'sent' ? '发给 ' + ((m.to || []).join('、') || '（无收件人）') : senderLabel(m));
@@ -189,7 +189,7 @@ function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
 
-export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
+export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
   const folder = inbox.folder;
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
@@ -234,12 +234,12 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
 
   return (
     <div className="panel relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
-      <div className="flex shrink-0 items-center gap-1.5 px-5 pb-1 pt-4">
-        {folder !== 'sent' ? <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('reply')}><Reply size={15} />回复</button> : null}
-        {folder !== 'sent' ? <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('all')}><ReplyAll size={15} />回复全部</button> : null}
-        <button className="btn btn-outline h-8 px-3 text-[13px]" disabled={!detail} onClick={() => setCompose('forward')}><Forward size={15} />转发</button>
+      <div className={`flex shrink-0 items-center gap-1.5 pb-1 ${compact ? 'px-3 pt-3' : 'px-5 pt-4'}`}>
+        {folder !== 'sent' ? <button className={`btn btn-outline h-8 text-[13px] ${compact ? 'w-9 px-0' : 'px-3'}`} title="回复" disabled={!detail} onClick={() => setCompose('reply')}><Reply size={15} />{compact ? null : '回复'}</button> : null}
+        {folder !== 'sent' ? <button className={`btn btn-outline h-8 text-[13px] ${compact ? 'w-9 px-0' : 'px-3'}`} title="回复全部" disabled={!detail} onClick={() => setCompose('all')}><ReplyAll size={15} />{compact ? null : '回复全部'}</button> : null}
+        <button className={`btn btn-outline h-8 text-[13px] ${compact ? 'w-9 px-0' : 'px-3'}`} title="转发" disabled={!detail} onClick={() => setCompose('forward')}><Forward size={15} />{compact ? null : '转发'}</button>
         <span className="flex-1" />
-        {detail?.dir ? <button className="btn btn-ghost icon-btn h-8 w-8" title="打开这封邮件的文件夹" onClick={() => window.api.openFolder(detail.dir)}><FolderOpen size={16} /></button> : null}
+        {detail?.dir && !IS_ANDROID ? <button className="btn btn-ghost icon-btn h-8 w-8" title="打开这封邮件的文件夹" onClick={() => window.api.openFolder(detail.dir)}><FolderOpen size={16} /></button> : null}
         {folder !== 'sent' ? <button className="btn btn-ghost icon-btn h-8 w-8" title={m.flagged ? '取消星标' : '星标'} onClick={() => inbox.setFlag(uid, 'flagged', !m.flagged)}>
           <Star size={16} className={m.flagged ? 'fill-amber-400 text-amber-400' : ''} />
         </button> : null}
@@ -249,7 +249,7 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
           </button>
         ) : null}
       </div>
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <div ref={scroller} className={`min-h-0 flex-1 overflow-y-auto pb-6 ${compact ? 'px-4' : 'px-6'}`}>
         <div className="select-text pt-4 text-[20px] font-semibold leading-snug">{m.subject || '（无主题）'}</div>
         <div className="mt-3.5 flex items-center gap-3">
           <Avatar name={avatarName(m, folder)} size={38} />
@@ -292,12 +292,11 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo }) {
 }
 
 // ---------------- 附件卡片 ----------------
-const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 function AttCard({ a, busy, onAction }) {
   const ready = a.ready !== false;
   return (
-    <div className="group flex w-[260px] items-center gap-2.5 rounded-xl border hairline bg-[var(--panel-2)] p-2.5 transition-colors hover:border-[var(--line-strong)]">
+    <div className="group flex w-[260px] max-w-full items-center gap-2.5 rounded-xl border hairline bg-[var(--panel-2)] p-2.5 transition-colors hover:border-[var(--line-strong)]">
       <button className="flex min-w-0 flex-1 items-center gap-2.5 text-left" onClick={() => onAction('open')} disabled={busy} title={ready ? '打开' : '下载并打开'}>
         <div className="relative shrink-0">
           <div className={`transition-opacity ${ready ? '' : 'opacity-45'}`}><FileBadge name={a.name} size={34} /></div>
@@ -311,7 +310,7 @@ function AttCard({ a, busy, onAction }) {
       </button>
       <div className="flex shrink-0 items-center opacity-55 transition-opacity group-hover:opacity-100">
         <button className="btn btn-ghost icon-btn h-8 w-8" disabled={busy} title={IS_ANDROID ? '分享' : '在文件夹中显示'} onClick={() => onAction('reveal')}><FolderSearch size={15} /></button>
-        <button className="btn btn-ghost icon-btn h-8 w-8" disabled={busy} title="另存为" onClick={() => onAction('save')}><Download size={15} /></button>
+        {IS_ANDROID ? null : <button className="btn btn-ghost icon-btn h-8 w-8" disabled={busy} title="另存为" onClick={() => onAction('save')}><Download size={15} /></button>}
       </div>
     </div>
   );

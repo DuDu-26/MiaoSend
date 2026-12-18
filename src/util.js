@@ -95,3 +95,6 @@ export function filterMails(items, filter, query = '', unreadOnly = false) {
   return items.filter((m) => m.ts >= from && (!unreadOnly || !m.seen) && (!q || [m.subject, m.fromName, m.fromAddr, m.snippet, ...(m.attachments || [])].join(' ').toLowerCase().includes(q)));
 }
 export const senderLabel = (m) => m.fromName || m.fromAddr || '（未知发件人）';
+
+/** 安卓手机（或浏览器预览时加 ?android=1） */
+export const IS_ANDROID = typeof navigator !== 'undefined' && (/Android/i.test(navigator.userAgent) || new URLSearchParams(location.search).get('android') === '1');

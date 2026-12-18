@@ -1,0 +1,85 @@
+name: Android build
+
+# 安卓测试包：推送安卓开发分支或手动触发时构建 arm64 APK，发到 android-preview 预发布（覆盖上一次）
+on:
+  push:
+    branches: ['claude/project-thread-cn4hvh']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+
+      - run: npm ci
+
+      - name: Init Android project
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
+          npx tauri android init --ci
+          RES=src-tauri/gen/android/app/src/main/res
+          # 应用名用中文，图标用妙传的小猫
+          sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">妙传</string>#; s#<string name="main_activity_title">[^<]*</string>#<string name="main_activity_title">妙传</string>#' $RES/values/strings.xml
+          cp -r src-tauri/icons/android/* $RES/
+          cat $RES/values/strings.xml
+
+      - name: Build APK
+        run: npx tauri android build --apk --target aarch64 --ci
+
+      - name: Sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > ks.jks; else cp android/test-signing.jks ks.jks; KS_PASS=miaosend-test; KS_ALIAS=miaosend; fi
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*release*.apk' | head -1)
+          echo "unsigned: $APK"
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p out
+          $BT/zipalign -f -p 4 "$APK" aligned.apk
+          $BT/apksigner sign --ks ks.jks --ks-pass "pass:$KS_PASS" --ks-key-alias "$KS_ALIAS" --out "out/MiaoSend_${VER}_android_arm64.apk" aligned.apk
+          $BT/apksigner verify out/*.apk
+          ls -la out
+          rm -f ks.jks
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/*.apk
+
+      - name: Publish android-preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-preview --yes --cleanup-tag || true
+          gh release create android-preview out/*.apk --prerelease --target "${{ github.sha }}" \
+            --title "妙传安卓测试版（${{ github.run_number }}）" --notes "安卓测试包，自动构建，提交 ${{ github.sha }}。"

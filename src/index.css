@@ -153,3 +153,12 @@ input, textarea { user-select: text; }
 .compose-editor p, .compose-editor div { margin: 0; }
 .compose-editor ul, .compose-editor ol { padding-left: 1.6em; margin: 0; }
 .compose-editor:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .7; }
+
+/* ---------- 安卓 ---------- */
+.mobile-sheet { padding: var(--sat, 0px) var(--sas, 0px) calc(var(--sab, 0px) + var(--kb, 0px)); background: var(--panel); }
+.android body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+.android .btn, .android button { touch-action: manipulation; }
+.safe-top { padding-top: var(--sat, 0px); }
+.safe-bottom { padding-bottom: var(--sab, 0px); }
+.kb-pad { padding-bottom: var(--kb, 0px); }
+html.kb-open .hide-on-kb { display: none; }

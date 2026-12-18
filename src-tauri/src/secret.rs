@@ -1,5 +1,16 @@
-//! 密码加密：Windows 上用 DPAPI（只有当前 Windows 用户能解密）。其他平台暂用 base64 占位，安卓版再换成 Keystore。
+//! 密码加密：Windows 上用 DPAPI（只有当前 Windows 用户能解密）；安卓上用应用私有目录里的随机密钥 AES-256-GCM 加密（和麒麟版同一套）。
 use base64::{engine::general_purpose::STANDARD, Engine};
+
+#[cfg(target_os = "android")]
+#[path = "../../src-tauri-linux/src/secret.rs"]
+mod aes;
+
+/// 安卓：密钥放在哪个目录（启动时设好）
+#[cfg(target_os = "android")]
+static KEY_DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+#[cfg(target_os = "android")]
+pub fn set_key_dir(dir: std::path::PathBuf) { let _ = KEY_DIR.set(dir); }
+
 
 #[cfg(windows)]
 mod dpapi {
@@ -45,6 +56,10 @@ pub fn encrypt(plain: &str) -> String {
     if plain.is_empty() {
         return String::new();
     }
+    #[cfg(target_os = "android")]
+    if let Some(d) = KEY_DIR.get() {
+        return aes::encrypt(d, plain);
+    }
     #[cfg(windows)]
     if let Some(v) = dpapi::protect(plain.as_bytes()) {
         return format!("dpapi:{}", STANDARD.encode(v));
@@ -53,6 +68,10 @@ pub fn encrypt(plain: &str) -> String {
 }
 
 pub fn decrypt(stored: &str) -> String {
+    #[cfg(target_os = "android")]
+    if let (Some(d), true) = (KEY_DIR.get(), stored.starts_with("aes:")) {
+        return aes::decrypt(d, stored);
+    }
     #[cfg(windows)]
     if let Some(rest) = stored.strip_prefix("dpapi:") {
         return STANDARD
