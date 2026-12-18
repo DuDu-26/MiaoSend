@@ -39,7 +39,7 @@ export default function PhoneCalendarTab({ phoneCal, open }) {
                 onClick={() => setSettings({ ...settings, calendarId: 0 })} />
               {cals === null ? <div className="muted flex items-center gap-2 px-4 py-3 text-[13px]"><Loader2 size={14} className="animate-spin" />正在读取手机里的日历…</div> : null}
               {others.map((c) => (
-                <CalRow key={c.id} name={c.name || c.account} sub={c.account !== c.name ? c.account : ''} color={c.color} on={current === c.id}
+                <CalRow key={c.id} name={prettyName(c.name) || c.account} sub={c.account !== c.name ? c.account : ''} color={c.color} on={current === c.id}
                   onClick={() => setSettings({ ...settings, calendarId: c.id })} />
               ))}
             </div>
@@ -67,6 +67,14 @@ export default function PhoneCalendarTab({ phoneCal, open }) {
     </div>
   );
 }
+
+// 有的系统返回的是资源代号（如 calendar_displayname_xiaomi），换成能看懂的名字
+const prettyName = (n = '') => {
+  const m = n.match(/^calendar_displayname_(\w+)$/i);
+  if (!m) return n;
+  const map = { xiaomi: '小米日历', huawei: '华为日历', honor: '荣耀日历', oppo: 'OPPO 日历', vivo: 'vivo 日历', local: '本机日历' };
+  return map[m[1].toLowerCase()] || '系统日历';
+};
 
 function CalRow({ name, sub, color, on, onClick }) {
   return (
