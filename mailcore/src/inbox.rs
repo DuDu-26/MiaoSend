@@ -499,6 +499,9 @@ pub struct SyncResult {
     pub last_sync: String,
     /// 还有多少封正文没下载（后台会继续补）
     pub pending: usize,
+    /// 勾选的其它文件夹里收取失败的（“文件夹名：原因”），收件箱照常
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub box_errors: Vec<String>,
 }
 
 /// 后台还要补下载的邮件（待办同步邮件不下载）
@@ -515,7 +518,7 @@ fn cached_one(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
     let idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
-    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() } }
+    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() }, box_errors: vec![] }
 }
 
 /// 同步列表：已有的刷新已读状态，新邮件只下信头（很快），正文由 prefetch 在后台补
@@ -589,7 +592,7 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     idx.last_sync = chrono::Local::now().to_rfc3339();
     save_index(&root, folder, &idx)?;
     let new_count = if known.is_empty() || folder_key(folder) == "sent" { 0 } else { added };
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count, last_sync: idx.last_sync, box_errors: vec![] })
 }
 
 /// 后台补下载正文（从新到旧，每次一小批）
@@ -636,7 +639,7 @@ fn prefetch_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
         for m in idx.items.iter_mut().filter(|m| todo.iter().any(|t| t.0 == m.uid) && !got.contains(&m.uid)) { m.size = AUTO_FETCH_MAX + 1; m.cleaned = true; }
         save_index(&root, folder, &idx)?;
     }
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync })
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync, box_errors: vec![] })
 }
 
 /// 收件箱的列表里并进设置里勾选的其它文件夹
@@ -666,9 +669,16 @@ pub fn cached(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
 pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, String> {
     let mut r = sync_one(data, cfg, folder)?;
     if folder == "inbox" {
+        let mut errs = vec![];
         for b in extra_boxes(cfg) {
-            if let Ok(x) = sync_one(data, cfg, &format!("box:{}", b)) { r.new_count += x.new_count; }
+            match sync_one(data, cfg, &format!("box:{}", b)) {
+                Ok(x) => r.new_count += x.new_count,
+                Err(e) => errs.push(format!("{}：{}", decode_mutf7(&b), e)),
+            }
         }
+        let mut m = merge_boxes(data, cfg, folder, r);
+        m.box_errors = errs;
+        return Ok(m);
     }
     Ok(merge_boxes(data, cfg, folder, r))
 }
