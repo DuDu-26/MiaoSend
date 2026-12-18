@@ -30,7 +30,7 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
         setPending(r.pending);
         if (!r.pending) break;
       }
-    } catch { /* 下次同步再补 */ } finally { filling.current = false; }
+    } catch (e) { if (String(e).includes('程序内部出错')) toast.error('下载邮件出错', { description: String(e), duration: 15000 }); } finally { filling.current = false; }
   }, [folder]);
 
   const sync = useCallback(async (manual = false) => {
@@ -48,7 +48,7 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
       if (r.pending) fill();
     } catch (e) {
       setError(String(e));
-      if (manual) toast.error('收信失败', { description: String(e), duration: 8000 });
+      if (manual || String(e).includes('程序内部出错')) toast.error('收信失败', { description: String(e), duration: 15000 });
     } finally {
       busy.current = false;
       setSyncing(false);

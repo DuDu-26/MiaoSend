@@ -2,7 +2,7 @@
 # 界面（../src）和发信核心（../mailcore）与 Windows 版共用。需在 Ubuntu 20.04（glibc 2.31）环境里构建。
 [package]
 name = "miaosend"
-version = "2.2.0"
+version = "2.2.1"
 edition = "2021"
 publish = false
 
@@ -27,4 +27,4 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
-panic = "abort"
+panic = "unwind" # 出错时不直接退出，能把原因报给界面

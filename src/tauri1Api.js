@@ -22,6 +22,7 @@ export function installTauri1Api() {
     send: (payload) => invoke('mail_send', { payload }),
     // 收信（folder：inbox | sent）
     inboxCached: (folder = 'inbox') => invoke('inbox_cached', { folder }),
+    lastCrash: () => invoke('last_crash'),
     inboxSync: (folder = 'inbox') => invoke('inbox_sync', { folder }),
     inboxPrefetch: (folder = 'inbox') => invoke('inbox_prefetch', { folder }),
     inboxOpen: (uid, folder = 'inbox') => invoke('inbox_open', { uid, folder }),

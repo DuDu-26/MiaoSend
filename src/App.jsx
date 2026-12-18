@@ -149,6 +149,7 @@ export default function App() {
   useEffect(() => {
     if (launched.current) return;
     launched.current = true;
+    window.api.lastCrash?.().then((t) => { if (t) toast.error('上次异常退出', { description: t.split('\n').slice(-3).join('\n'), duration: Infinity }); }).catch(() => {});
     window.api.init().then((r) => {
       setCfg(r.config);
       cfgRef.current = r.config;

@@ -8,4 +8,4 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 strip = true
-panic = "abort"
+panic = "unwind" # 出错时不直接退出，能把原因报给界面

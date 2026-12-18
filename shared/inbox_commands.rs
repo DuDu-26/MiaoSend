@@ -2,18 +2,52 @@
 // 依赖外壳里的 load_config / data_dir / add_history。
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
-    tauri::async_runtime::spawn_blocking(f).await.unwrap_or_else(|e| Err(e.to_string()))
+    // 放到单独的大栈线程里跑：Windows 上默认线程栈较小，解析复杂邮件时不至于栈溢出直接退出
+    tauri::async_runtime::spawn_blocking(move || {
+        let h = std::thread::Builder::new().stack_size(16 << 20).spawn(f).map_err(|e| e.to_string())?;
+        h.join().unwrap_or_else(|_| Err(format!("程序内部出错：{}", last_panic())))
+    }).await.unwrap_or_else(|_| Err(format!("程序内部出错：{}", last_panic())))
+}
+
+// ---------------- 崩溃记录 ----------------
+// 出错不再直接退出（release 用 panic = "unwind"），出错原因写进临时目录的 miaosend-crash.log，下次打开时提示
+static LAST_PANIC: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+fn crash_log_path() -> std::path::PathBuf { std::env::temp_dir().join("miaosend-crash.log") }
+fn last_panic() -> String { LAST_PANIC.lock().map(|s| s.clone()).unwrap_or_default() }
+fn install_crash_log() {
+    std::panic::set_hook(Box::new(|info| {
+        let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "未知错误".into());
+        let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let line = format!("{} @ {}", msg, at);
+        if let Ok(mut s) = LAST_PANIC.lock() { *s = line.clone(); }
+        let text = format!("[{}] 妙传 {} 出错：{}\n", chrono::Local::now().format("%Y-%m-%d %H:%M:%S"), env!("CARGO_PKG_VERSION"), line);
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(crash_log_path()) { let _ = f.write_all(text.as_bytes()); }
+    }));
+}
+/// 上次运行时记下的出错信息（读完就删）
+#[tauri::command]
+fn last_crash() -> Option<String> {
+    let p = crash_log_path();
+    let s = std::fs::read_to_string(&p).ok()?;
+    let _ = std::fs::remove_file(&p);
+    let s = s.trim().to_string();
+    if s.is_empty() { None } else { Some(s) }
 }
 
 fn folder_of(f: Option<String>) -> String { f.unwrap_or_else(|| "inbox".into()) }
 
 #[tauri::command]
-fn inbox_cached(app: AppHandle, folder: Option<String>) -> Value {
-    let cfg = load_config(&app);
-    let mut v = serde_json::to_value(mailcore::inbox::cached(&data_dir(&app), &cfg, &folder_of(folder))).unwrap_or(json!({}));
-    v["ready"] = json!(cfg.inbox_enabled && mailcore::inbox::imap_ready(&cfg));
-    v["root"] = json!(mailcore::inbox::mail_root(&data_dir(&app), &cfg).to_string_lossy());
-    v
+async fn inbox_cached(app: AppHandle, folder: Option<String>) -> Result<Value, String> {
+    let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
+    blocking(move || {
+        let mut v = serde_json::to_value(mailcore::inbox::cached(&dir, &cfg, &f)).unwrap_or(json!({}));
+        v["ready"] = json!(cfg.inbox_enabled && mailcore::inbox::imap_ready(&cfg));
+        v["root"] = json!(mailcore::inbox::mail_root(&dir, &cfg).to_string_lossy());
+        Ok(v)
+    }).await
 }
 
 #[tauri::command]
