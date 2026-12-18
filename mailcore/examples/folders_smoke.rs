@@ -9,7 +9,7 @@ fn main() {
     for (raw, name) in mailcore::inbox::list_folders(&cfg).expect("list") { println!("文件夹 {} = {}", raw, name); }
     let r = mailcore::inbox::sync(&data, &cfg, "inbox").expect("sync0");
     println!("只收件箱 {} 封", r.items.len());
-    cfg.inbox_folders = vec!["top".into(), "不存在".into()];
+    cfg.inbox_folders = vec!["top".into(), "不存在".into(), "&XeVPXA-TOP".into()];
     let r = mailcore::inbox::sync(&data, &cfg, "inbox").expect("sync1");
     while mailcore::inbox::prefetch(&data, &cfg, "inbox").unwrap().pending > 0 {}
     let r2 = mailcore::inbox::cached(&data, &cfg, "inbox");

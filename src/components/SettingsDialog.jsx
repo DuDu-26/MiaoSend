@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
 import SyncTab from './SyncTab.jsx';
-import { THEMES, applyMode, applyTheme, formatSize, isCustomColor } from '../util.js';
+import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -503,7 +503,7 @@ function FolderPicker({ d, value, onChange }) {
             ))
           : value.map((raw) => (
               <button key={raw} onClick={() => toggle(raw)} className={chip(true)} title="点击取消">
-                <Check size={13} />{names[raw] || raw}
+                <Check size={13} />{names[raw] || decodeMutf7(raw)}
               </button>
             ))}
         {!Array.isArray(list) && (

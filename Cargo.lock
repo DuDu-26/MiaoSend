@@ -1134,7 +1134,7 @@ dependencies = [
 
 [[package]]
 name = "file-quick-mail"
-version = "2.2.4"
+version = "2.2.5"
 dependencies = [
  "base64 0.22.1",
  "chrono",

@@ -319,7 +319,7 @@ export default function App() {
   };
   const openCompose = () => setView('compose');
   const sidebar = (
-    <Sidebar inbox={inbox} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
+    <Sidebar inbox={inbox} boxFolders={cfg?.inboxFolders} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
       onSent={() => { setFolder('sent'); setSelected(null); setView('mail'); }} onPage={(p) => { setPlanDay(null); setView(p); }}
       onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} />
   );
