@@ -456,9 +456,15 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     let old: Vec<u32> = on_server.iter().copied().filter(|u| known.contains(u)).collect();
     let mut flags: HashMap<u32, Vec<imap::types::Flag<'static>>> = HashMap::new();
     for chunk in old.chunks(300) {
-        if let Ok(fs) = s.uid_fetch(uid_set(chunk), "(UID FLAGS)") {
-            for f in fs.iter() {
+        match s.uid_fetch(uid_set(chunk), "(UID FLAGS)") {
+            Ok(fs) => for f in fs.iter() {
                 if let Some(u) = f.uid { flags.insert(u, f.flags().iter().map(owned_flag).collect()); }
+            },
+            Err(_) => {
+                // 出错后这条连接上可能还留着没读完的回应，换一条新连接，已读状态下次再刷新
+                s = connect(cfg)?;
+                s.select(&mailbox).map_err(|e| format!("打开文件夹失败：{}", e))?;
+                break;
             }
         }
     }

@@ -9,6 +9,23 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
     }).await.unwrap_or_else(|_| Err(format!("程序内部出错：{}", last_panic())))
 }
 
+/// 收信类操作：和服务器的对话偶尔会错位（imap 库会直接报错退出线程），这时换一条新连接再试一次
+async fn blocking_retry<T: Send + 'static>(f: impl Fn() -> Result<T, String> + Send + Sync + 'static) -> Result<T, String> {
+    let f = std::sync::Arc::new(f);
+    for _ in 0..2 {
+        let g = f.clone();
+        // Ok(结果) = 正常跑完；Err(()) = 中途 panic
+        let r: Result<Result<T, String>, ()> = tauri::async_runtime::spawn_blocking(move || {
+            match std::thread::Builder::new().stack_size(16 << 20).spawn(move || g()) {
+                Ok(h) => h.join().map_err(|_| ()),
+                Err(e) => Ok(Err(e.to_string())),
+            }
+        }).await.unwrap_or(Err(()));
+        if let Ok(res) = r { return res; }
+    }
+    Err(format!("和收信服务器的通信出了问题，请稍后再试（{}）", last_panic()))
+}
+
 // ---------------- 崩溃记录 ----------------
 // 出错不再直接退出（release 用 panic = "unwind"），出错原因写进临时目录的 miaosend-crash.log，下次打开时提示
 static LAST_PANIC: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
@@ -53,25 +70,25 @@ async fn inbox_cached(app: AppHandle, folder: Option<String>) -> Result<Value, S
 #[tauri::command]
 async fn inbox_sync(app: AppHandle, folder: Option<String>) -> Result<mailcore::inbox::SyncResult, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
-    blocking(move || mailcore::inbox::sync(&dir, &cfg, &f)).await
+    blocking_retry(move || mailcore::inbox::sync(&dir, &cfg, &f)).await
 }
 
 #[tauri::command]
 async fn inbox_prefetch(app: AppHandle, folder: Option<String>) -> Result<mailcore::inbox::SyncResult, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
-    blocking(move || mailcore::inbox::prefetch(&dir, &cfg, &f)).await
+    blocking_retry(move || mailcore::inbox::prefetch(&dir, &cfg, &f)).await
 }
 
 #[tauri::command]
 async fn inbox_open(app: AppHandle, uid: u32, folder: Option<String>) -> Result<mailcore::inbox::MailDetail, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
-    blocking(move || mailcore::inbox::open(&dir, &cfg, &f, uid)).await
+    blocking_retry(move || mailcore::inbox::open(&dir, &cfg, &f, uid)).await
 }
 
 #[tauri::command]
 async fn inbox_flag(app: AppHandle, uid: u32, flag: String, on: bool, folder: Option<String>) -> Result<(), String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
-    blocking(move || mailcore::inbox::set_flag(&dir, &cfg, &f, uid, &flag, on)).await
+    blocking_retry(move || mailcore::inbox::set_flag(&dir, &cfg, &f, uid, &flag, on)).await
 }
 
 #[tauri::command]
