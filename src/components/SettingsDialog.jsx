@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
 import SyncTab from './SyncTab.jsx';
-import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor } from '../util.js';
+import PhoneCalendarTab from './PhoneCalendarTab.jsx';
+import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor, IS_ANDROID } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -20,7 +21,7 @@ const IMAP_SECURITY = [
 const INBOX_DAYS = [30, 60, 90, 180];
 const PLACEHOLDERS = ['{文件名}', '{文件数}', '{总大小}', '{日期}', '{时间}', '{计算机}', '{用户}'];
 
-export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave, mailRoot, onMailRootChanged, todoSync }) {
+export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, cfg, onSave, mailRoot, onMailRootChanged, todoSync, phoneCal }) {
   const [moving, setMoving] = useState(false);
   async function changeRoot(to) {
     if (to === null) return;
@@ -99,6 +100,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     ['template', '模板'],
     ['storage', '存储'],
     ['sync', '同步'],
+    ...(phoneCal?.supported ? [['phone', '手机日历']] : []),
     ['look', '外观'],
     ['more', '其他'],
   ];
@@ -116,7 +118,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className="sticky top-0 z-20 mb-5 grid grid-cols-8 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)]">
+        <Tabs.List className={`sticky top-0 z-20 mb-5 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)] ${IS_ANDROID ? 'flex overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button]:px-3.5' : 'grid grid-cols-8'}`}>
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -285,7 +287,8 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
 
         <Tabs.Content value="storage" className="space-y-4 outline-none">
-          <div>
+          {/* 安卓上邮件放在应用自己的目录里，不提供改位置 */}
+          {!IS_ANDROID ? <div>
             <Label>存放位置</Label>
             <div className="flex items-center gap-2">
               <div className="field flex min-w-0 flex-1 items-center text-[13px]" title={mailRoot}><span className="truncate">{mailRoot || '默认位置'}</span></div>
@@ -295,7 +298,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
               <button className="btn btn-ghost icon-btn h-[38px] w-[38px] shrink-0" title="打开文件夹" onClick={() => window.api.openFolder(mailRoot)}><FolderOpen size={16} /></button>
             </div>
             {d.mailDir ? <div className="mt-1.5 flex justify-end"><button className="link text-[12.5px]" disabled={moving} onClick={() => changeRoot('')}>恢复默认位置</button></div> : null}
-          </div>
+          </div> : null}
           <div>
             <Label>归类方式</Label>
             <Segmented value={d.mailGroup === 'month' ? 'month' : 'sender'} onChange={(v) => set('mailGroup', v)}
@@ -315,6 +318,11 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
           <SyncTab d={d} set={set} open={open} todoSync={todoSync} />
         </Tabs.Content>
 
+        {phoneCal?.supported ? (
+          <Tabs.Content value="phone" className="outline-none">
+            <PhoneCalendarTab phoneCal={phoneCal} open={open} />
+          </Tabs.Content>
+        ) : null}
         <Tabs.Content value="look" className="outline-none">
           <Label>浅色 / 深色</Label>
           <div className="mb-5 mt-1 grid grid-cols-3 gap-2.5">
@@ -360,11 +368,12 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
 
         <Tabs.Content value="more" className="space-y-2 outline-none">
           {/* 麒麟上没有“发送到”，装好后在文件上右键 → 打开方式 → 妙传 */}
-          {window.api.platform !== 'linux' && (
+          {!IS_ANDROID && window.api.platform !== 'linux' && (
             <Row icon={<MousePointerClick size={17} />} title="添加到右键“发送到”菜单">
               <button className="btn btn-outline h-8" onClick={() => shortcut('sendto')}>添加</button>
             </Row>
           )}
+          {!IS_ANDROID ? (<>
           <Row icon={<MonitorUp size={17} />} title="创建桌面快捷方式">
             <button className="btn btn-outline h-8" onClick={() => shortcut('desktop')}>创建</button>
           </Row>
@@ -385,6 +394,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
           <Row title="从右键发送后自动关闭">
             <Switch checked={d.closeAfterMenuSend} onCheckedChange={(v) => set('closeAfterMenuSend', v)} />
           </Row>
+          </>) : null}
           <Row title="超时（秒）">
             <input className="field h-8 w-20 bg-[var(--panel)] text-center" inputMode="numeric" value={d.timeoutSeconds} onChange={(e) => set('timeoutSeconds', Number(e.target.value.replace(/\D/g, '')) || 60)} />
           </Row>
@@ -394,7 +404,6 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   );
 }
 
-const IS_ANDROID = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 function Segmented({ value, onChange, options }) {
   return (

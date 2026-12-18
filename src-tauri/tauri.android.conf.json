@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MiaoSend",
+  "app": {
+    "windows": [
+      {
+        "title": "妙传",
+        "label": "main",
+        "dragDropEnabled": false,
+        "visible": true
+      }
+    ]
+  },
+  "bundle": {
+    "android": {
+      "minSdkVersion": 24
+    }
+  }
+}

@@ -97,5 +97,16 @@ export function installMockApi() {
     onCloseAsk: (cb) => { window.__askClose = cb; return () => {}; },
     onAutostartChanged: () => () => {},
     onIncoming: () => () => {},
+    // 浏览器预览 ?android=1：模拟手机日历
+    ...(new URLSearchParams(location.search).get('android') === '1' ? {
+      platform: 'android',
+      phoneCalendar: {
+        permission: async () => ({ granted: true }),
+        list: async () => ({ calendars: [{ id: 1, name: '妙传待办', account: '妙传', color: '#3071E1', own: true }, { id: 2, name: '我的日历', account: 'xiaomi', color: '#10B981', own: false }] }),
+        sync: async (items) => { console.log('calendarSync', items); return { calendarId: 1, total: items.length, written: items.length, removed: 0 }; },
+        clear: async () => ({ removed: 3 }),
+      },
+      onSharedText: () => () => {},
+    } : {}),
   };
 }

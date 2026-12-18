@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- 系统“分享”菜单里出现“妙传”：别的应用里的文件、文字可以直接分享过来发送 -->
+        <activity android:name="com.miaosend.app.MainActivity" android:exported="true">
+            <intent-filter android:label="发到邮箱">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter android:label="发到邮箱">
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- 附件用别的应用打开 / 分享出去 -->
+        <provider
+            android:name="com.miaosend.plugin.MiaoSendFileProvider"
+            android:authorities="${applicationId}.miaosend.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/miaosend_files" />
+        </provider>
+    </application>
+</manifest>

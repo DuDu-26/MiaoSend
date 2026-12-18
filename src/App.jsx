@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
   Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo, CalendarDays,
+  Inbox, PenSquare, RefreshCw, GripVertical,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
 import { MailList, Reader, Sidebar } from './views/Mail.jsx';
@@ -12,6 +13,7 @@ import CalendarPage from './views/CalendarPage.jsx';
 import Compose, { emptyDraft } from './views/Compose.jsx';
 import { useTodos } from './todo/useTodos.js';
 import { useTodoSync } from './todo/useTodoSync.js';
+import { usePhoneCalendar } from './todo/usePhoneCalendar.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
 import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
@@ -19,7 +21,7 @@ import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
-import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo } from './util.js';
+import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
 
@@ -157,8 +159,15 @@ export default function App() {
       if (!isReady(r.config)) setTimeout(() => openSettings(!r.config.smtpHost ? 'server' : 'recipients'), 350);
       if (r.incoming?.length) setTimeout(() => addFiles(r.incoming, r.launchedWithFiles), 200);
     });
-    return window.api.onIncoming((list) => addFiles(list, false));
+    return window.api.onIncoming((list) => {
+      if (viewRef.current === 'compose') { addAttachments(list); return; }
+      if (IS_ANDROID) setView('send'); // 手机：从别的应用分享过来，直接到发送页
+      addFiles(list, false);
+    });
   }, [addFiles]);
+
+  // 手机：分享过来的是一段文字，放进发送框
+  useEffect(() => window.api.onSharedText?.((t) => { setText((p) => (p.trim() ? p + '\n' + t : t)); setView('send'); }), []);
 
   function openSettings(tab = 'server') { setSettingsTab(tab); setSettingsOpen(true); }
 
@@ -257,6 +266,20 @@ export default function App() {
   const todoApi = useTodos({ onOpen: (t) => setEditing({ ...t, _exists: true }) });
   const { todos } = todoApi;
   const todoSync = useTodoSync(cfg, todoApi, inbox);
+  const phoneCal = usePhoneCalendar(todos, todoApi.loaded, cfg?.themeColor);
+
+  // 手机返回键：先关弹窗，再回上一页，都没有时交给系统（退到后台）
+  const backRef = useRef(null);
+  backRef.current = () => {
+    if (editing) { setEditing(null); return true; }
+    if (settingsOpen) { setSettingsOpen(false); return true; }
+    if (historyOpen) { setHistoryOpen(false); return true; }
+    if (view === 'mail' && folder === 'sent' && selected) { setSelected(null); return true; }
+    if (view === 'mail' || view === 'compose') { setSelected(null); setFolder('inbox'); setView('home'); return true; }
+    if (view !== 'home') { setView('home'); return true; }
+    return false;
+  };
+  useEffect(() => { window.__miaosendBack = () => backRef.current?.(); return () => { delete window.__miaosendBack; }; }, []);
   const todoOf = (m) => (m.messageId ? todos.find((t) => t.mail?.messageId === m.messageId) : null);
   const contacts = (() => {
     const map = new Map();
@@ -324,29 +347,7 @@ export default function App() {
       onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} />
   );
 
-  return (
-    <div className="flex h-full flex-col" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
-      {/* 顶栏 */}
-      <header className="flex h-[60px] shrink-0 items-center gap-4 pl-4 pr-3">
-        <div className="flex w-[176px] shrink-0 items-center gap-1">
-          {view !== 'home' ? (
-            <button className="btn btn-ghost h-9 gap-1 pl-1.5 pr-2.5" onClick={() => setView('home')} title="回到主界面"><ChevronLeft size={18} />主界面</button>
-          ) : (
-            <div className="flex items-center gap-2.5 pl-0.5">
-              <img src="./logo.png" alt="" className="size-8 drop-shadow-sm" draggable={false} />
-              <div className="text-[17px] font-semibold tracking-wide">妙传</div>
-            </div>
-          )}
-        </div>
-        {view === 'todo' || view === 'cal' ? <PageTabs view={view} onView={(v) => { setPlanDay(null); setView(v); }} todoCount={todos.filter((t) => !t.done).length || null} /> : null}
-        {view === 'send' ? <div className="flex-1 text-center text-[15px] font-semibold">发送文件和文字</div> : narrow && (view === 'todo' || view === 'cal') ? <div className="flex-1" /> : quick}
-        <div className="flex items-center gap-0.5">
-          <button className="btn btn-ghost icon-btn" title="发送记录" onClick={() => setHistoryOpen(true)}><History size={19} /></button>
-          <button className="btn btn-ghost icon-btn" title="设置" onClick={() => openSettings('server')}><Settings size={19} /></button>
-        </div>
-      </header>
-
-      {view === 'send' ? (
+  const sendPage = (
         <div className="mx-auto flex min-h-0 w-full max-w-[640px] flex-1 flex-col">
         <main className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-5 pt-3">
           {/* 文字 + 文件 一体输入框 */}
@@ -434,7 +435,7 @@ export default function App() {
         <footer className="panel mx-6 mb-3 flex items-center justify-between gap-3 rounded-2xl px-5 py-3">
           <label className="flex cursor-pointer items-center gap-2.5 text-[14px]">
             <Switch checked={cfg.autoSend} onCheckedChange={(v) => saveCfg({ ...cfg, autoSend: v })} />
-            拖入即发
+            {IS_ANDROID ? '分享即发' : '拖入即发'}
           </label>
           <button
             className="btn btn-primary h-10 min-w-[120px] rounded-[12px]"
@@ -448,7 +449,48 @@ export default function App() {
         </footer>
 
         </div>
-      ) : (
+  );
+
+  const dialogs = (
+    <>
+      <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} todos={todos} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveSettings} todoSync={todoSync} phoneCal={phoneCal} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
+      <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
+      <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
+      <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
+    </>
+  );
+
+  if (IS_ANDROID) {
+    return (
+      <MobileShell {...{ view, setView, narrow, inbox, sent, box, folder, setFolder, filter, setFilter, selected, setSelected, todos, todoApi, todoOf, cfg,
+        sendPage, setHistory, openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contacts, addAttachments, dialogs }} />
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
+      {/* 顶栏 */}
+      <header className="flex h-[60px] shrink-0 items-center gap-4 pl-4 pr-3">
+        <div className="flex w-[176px] shrink-0 items-center gap-1">
+          {view !== 'home' ? (
+            <button className="btn btn-ghost h-9 gap-1 pl-1.5 pr-2.5" onClick={() => setView('home')} title="回到主界面"><ChevronLeft size={18} />主界面</button>
+          ) : (
+            <div className="flex items-center gap-2.5 pl-0.5">
+              <img src="./logo.png" alt="" className="size-8 drop-shadow-sm" draggable={false} />
+              <div className="text-[17px] font-semibold tracking-wide">妙传</div>
+            </div>
+          )}
+        </div>
+        {view === 'todo' || view === 'cal' ? <PageTabs view={view} onView={(v) => { setPlanDay(null); setView(v); }} todoCount={todos.filter((t) => !t.done).length || null} /> : null}
+        {view === 'send' ? <div className="flex-1 text-center text-[15px] font-semibold">发送文件和文字</div> : narrow && (view === 'todo' || view === 'cal') ? <div className="flex-1" /> : quick}
+        <div className="flex items-center gap-0.5">
+          <button className="btn btn-ghost icon-btn" title="发送记录" onClick={() => setHistoryOpen(true)}><History size={19} /></button>
+          <button className="btn btn-ghost icon-btn" title="设置" onClick={() => openSettings('server')}><Settings size={19} /></button>
+        </div>
+      </header>
+
+      {view === 'send' ? sendPage : (
         <div className="flex min-h-0 flex-1 gap-2 pb-2 pr-2">
           {view !== 'todo' && view !== 'cal' ? sidebar : null}
           {view === 'home' && (
@@ -486,11 +528,160 @@ export default function App() {
         </div>
       )}
 
-      <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} todos={todos} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveSettings} todoSync={todoSync} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
-      <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
-      <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
-      <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
+      {dialogs}
+    </div>
+  );
+}
+
+// ---------------- 手机界面 ----------------
+const TABS = [['home', Inbox, '邮件'], ['todo', ListTodo, '待办'], ['cal', CalendarDays, '日历'], ['send', Send, '发送']];
+
+function MobileShell(p) {
+  const { view, setView, inbox, sent, box, folder, setFolder, filter, setFilter, selected, setSelected, todos, todoApi, todoOf, cfg, sendPage, setHistory,
+    openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contacts, addAttachments, dialogs } = p;
+  const tab = view === 'mail' || view === 'compose' ? 'home' : view;
+  const sub = (view === 'mail' && selected) || view === 'compose';
+  const reading = view === 'mail' && selected;
+  const unread = inbox.items.filter((m) => !m.seen).length;
+  const open = todos.filter((t) => !t.done).length;
+  const go = (v) => { setSelected(null); setFolder('inbox'); setPlanDay(null); setView(v); };
+  const iconBtn = 'flex size-10 items-center justify-center rounded-full active:bg-[var(--panel-2)]';
+
+  const header = (title, extra) => (
+    <header className="flex h-14 shrink-0 items-center gap-1 pl-5 pr-2">
+      <h1 className="flex-1 text-[24px] font-bold tracking-wide">{title}</h1>
+      {extra}
+      <button className={iconBtn} aria-label="设置" onClick={() => openSettings(tab === 'todo' || tab === 'cal' ? 'phone' : 'server')}><Settings size={21} /></button>
+    </header>
+  );
+
+  let body;
+  if (reading) {
+    body = (
+      <>
+        <header className="flex h-12 shrink-0 items-center px-1.5">
+          <button className="flex h-10 items-center gap-0.5 rounded-full pl-1.5 pr-3 text-[15px] active:bg-[var(--panel-2)]" onClick={() => setSelected(null)}><ChevronLeft size={22} />{folder === 'sent' ? '已发送' : '收件箱'}</button>
+        </header>
+        <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
+          <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)} compact
+            onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
+        </div>
+      </>
+    );
+  } else if (view === 'compose') {
+    body = (
+      <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2">
+        <Compose draft={draft} setDraft={setDraft} cfg={cfg} contacts={contacts}
+          onPickFiles={async () => addAttachments(await window.api.pickFiles())}
+          onClose={() => setView('home')}
+          onSent={(h) => { if (h) setHistory(h); setDraft(emptyDraft()); setView('home'); if (cfg.inboxEnabled) setTimeout(() => sent.sync(), 1500); }} />
+      </div>
+    );
+  } else if (view === 'home' || view === 'mail') {
+    // 时间筛选 + 勾选收取的其他文件夹（如 top）+ 已发送
+    const chips = [...FILTERS.map((f) => [f.id, f.name]), ['sent', '已发送']];
+    const cur = folder === 'sent' ? 'sent' : filter;
+    body = (
+      <>
+        {header('邮件', <>
+          <button className={iconBtn} aria-label="收信" onClick={() => box.sync(true)} disabled={box.syncing}><RefreshCw size={20} className={box.syncing ? 'animate-spin' : ''} /></button>
+          <button className={iconBtn} aria-label="写信" onClick={() => setView('compose')}><PenSquare size={20} /></button>
+        </>)}
+        <ChipBar chips={chips} cur={cur} onPick={(id) => { setSelected(null); if (id === 'sent') { setFolder('sent'); setView('mail'); } else { setFilter(id); setFolder('inbox'); setView('home'); } }} />
+        <div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-[var(--panel)]">
+          <MailList inbox={box} filter={filter} selected={null} onSelect={(m) => { setSelected(m.uid); setView('mail'); }} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
+        </div>
+      </>
+    );
+  } else if (view === 'todo') {
+    body = (
+      <>
+        {header('待办')}
+        <TodoPage todos={todos} api={todoApi} narrow onEdit={(t) => setEditing({ ...t, _exists: true })} onNew={(x) => setEditing(newTodo(x))} onOpenMail={openLinkedMail} />
+      </>
+    );
+  } else if (view === 'cal') {
+    body = (
+      <div className="flex min-h-0 flex-1 flex-col pt-2">
+        <CalendarPage todos={todos} focusDay={planDay} narrow onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(x) => setEditing(newTodo(x))} />
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        {header('发送', <button className={iconBtn} aria-label="发送记录" onClick={() => setHistoryOpen(true)}><History size={20} /></button>)}
+        {sendPage}
+      </>
+    );
+  }
+
+  return (
+    <div className="safe-top kb-pad flex h-full flex-col" style={{ paddingLeft: 'var(--sas, 0px)', paddingRight: 'var(--sas, 0px)' }}>
+      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
+      {!sub ? (
+        <nav className="hide-on-kb safe-bottom hairline flex shrink-0 border-t bg-[var(--panel)]">
+          {TABS.map(([id, I, name]) => {
+            const on = tab === id;
+            const badge = id === 'home' ? unread : id === 'todo' ? open : 0;
+            return (
+              <button key={id} onClick={() => go(id)} className={`flex h-[62px] flex-1 flex-col items-center justify-center gap-1 text-[11.5px] ${on ? 'font-semibold text-accent' : 'muted'}`}>
+                <span className={`relative flex h-7 w-14 items-center justify-center rounded-full transition-colors ${on ? 'bg-accent-soft' : ''}`}>
+                  <I size={21} />
+                  {badge ? <span className="absolute -top-1 right-1.5 min-w-[17px] rounded-full bg-red-500 px-1 text-center text-[10.5px] font-semibold leading-[17px] text-white">{badge > 99 ? '99+' : badge}</span> : null}
+                </span>
+                {name}
+              </button>
+            );
+          })}
+        </nav>
+      ) : null}
+      {dialogs}
+    </div>
+  );
+}
+
+// 邮件页的筛选标签：长按进入排序，拖动调整顺序，顺序记在本机
+const CHIP_ORDER = 'miaosend.chipOrder';
+function ChipBar({ chips, cur, onPick }) {
+  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(CHIP_ORDER) || '[]'); } catch { return []; } });
+  const [sorting, setSorting] = useState(false);
+  const press = useRef(null);
+  // 按保存的顺序排，新出现的标签（比如刚勾选的文件夹）排在后面
+  const rank = (id) => { const i = order.indexOf(id); return i < 0 ? 1000 + chips.findIndex((c) => c[0] === id) : i; };
+  const sorted = [...chips].sort((a, b) => rank(a[0]) - rank(b[0]));
+  const ids = sorted.map((c) => c[0]);
+  const save = (next) => { setOrder(next); localStorage.setItem(CHIP_ORDER, JSON.stringify(next)); };
+  const startPress = () => { clearTimeout(press.current); press.current = setTimeout(() => { setSorting(true); navigator.vibrate?.(15); }, 450); };
+  const cancelPress = () => clearTimeout(press.current);
+  const chipCls = (on) => `h-8 shrink-0 select-none rounded-full px-3.5 text-[13.5px] ${on ? 'bg-accent font-medium text-white' : 'border border-[var(--line)] bg-[var(--panel)]'}`;
+
+  if (sorting) {
+    return (
+      <div className="shrink-0 px-4 pb-2">
+        <div className="mb-1.5 flex items-center text-[12.5px]">
+          <span className="muted flex-1">拖动标签调整顺序</span>
+          <button className="link" onClick={() => save([])}>恢复默认</button>
+          <button className="ml-4 font-semibold text-accent" onClick={() => setSorting(false)}>完成</button>
+        </div>
+        {/* 排序时竖着排，按住右边的把手上下拖 */}
+        <Reorder.Group axis="y" values={ids} onReorder={save} className="panel overflow-hidden rounded-2xl border hairline">
+          {sorted.map(([id, name]) => (
+            <Reorder.Item key={id} value={id} whileDrag={{ scale: 1.02, zIndex: 10, boxShadow: '0 10px 24px -8px rgba(0,0,0,.35)' }}
+              className="hairline relative flex h-12 select-none items-center gap-3 border-b bg-[var(--panel)] px-4 text-[14.5px] last:border-b-0" style={{ touchAction: 'none' }}>
+              <span className="flex-1">{name}</span>
+              <GripVertical size={18} className="muted" />
+            </Reorder.Item>
+          ))}
+        </Reorder.Group>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+      {sorted.map(([id, name]) => (
+        <button key={id} onClick={() => onPick(id)} onPointerDown={startPress} onPointerUp={cancelPress} onPointerLeave={cancelPress} onPointerCancel={cancelPress}
+          onContextMenu={(e) => e.preventDefault()} className={chipCls(cur === id)}>{name}</button>
+      ))}
     </div>
   );
 }

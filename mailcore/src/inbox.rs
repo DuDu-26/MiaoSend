@@ -417,7 +417,11 @@ fn sanitize(n: &str) -> String {
     if s.is_empty() { "未命名".into() } else { s }
 }
 
-fn lite_mode(cfg: &Config) -> bool { cfg.attach_mode == "click" }
+/// 安卓：当前用的是不是流量（不是 Wi-Fi）。外壳按系统网络状态随时更新
+pub static METERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+fn lite_mode(cfg: &Config) -> bool {
+    cfg.attach_mode == "click" || (cfg.attach_wifi_only && METERED.load(std::sync::atomic::Ordering::Relaxed))
+}
 fn by_month(cfg: &Config) -> bool { cfg.mail_group == "month" }
 
 /// 这封邮件存放的目录（相对路径）：<发件人>/<日期 时间 主题>，已发送按收件人；
