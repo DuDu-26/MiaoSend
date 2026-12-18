@@ -149,6 +149,12 @@ async fn inbox_test(cfg: Config) -> Value {
     }
 }
 
+#[tauri::command]
+async fn inbox_folders(cfg: Config) -> Result<Vec<Value>, String> {
+    let list = blocking(move || mailcore::inbox::list_folders(&cfg)).await?;
+    Ok(list.into_iter().map(|(raw, name)| json!({ "raw": raw, "name": name })).collect())
+}
+
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ComposePayload {

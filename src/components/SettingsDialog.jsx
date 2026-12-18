@@ -230,6 +230,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
                 ))}
               </div>
             </div>
+            <FolderPicker d={d} value={d.inboxFolders || []} onChange={(v) => set('inboxFolders', v)} />
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="muted text-[13px]">账号和密码与“服务器”页相同</span>
               <button className="btn btn-outline" onClick={async () => { setItest('loading'); setItest(await window.api.inboxTest(d)); }} disabled={itest === 'loading' || !(d.imapHost || d.smtpHost) || !d.userName}>
@@ -472,6 +473,47 @@ function Row({ icon, title, children }) {
       {icon ? <div className="text-accent">{icon}</div> : null}
       <div className="min-w-0 flex-1 text-[14px]">{title}</div>
       {children}
+    </div>
+  );
+}
+
+const HIDDEN_BOX = /^(inbox|已发送|已发送邮件|已发邮件|sent( items| messages| mail)?|草稿箱?|drafts?|已删除(邮件)?|deleted( items| messages)?|trash|垃圾邮件|垃圾箱|spam|junk( e-?mail)?|病毒文件夹|广告邮件|订阅邮件)$/i;
+
+function FolderPicker({ d, value, onChange }) {
+  const [list, setList] = useState(null); // null | 'loading' | [{raw,name}] | {error}
+  const leaf = (n) => n.split(/[/.]/).pop();
+  const shown = Array.isArray(list) ? list.filter((f) => !HIDDEN_BOX.test(leaf(f.name).trim()) || value.includes(f.raw)) : [];
+  const names = Object.fromEntries((Array.isArray(list) ? list : []).map((f) => [f.raw, f.name]));
+  async function load() {
+    setList('loading');
+    try { setList(await window.api.inboxFolders(d)); } catch (e) { setList({ error: String(e) }); }
+  }
+  const toggle = (raw) => onChange(value.includes(raw) ? value.filter((x) => x !== raw) : [...value, raw]);
+  const chip = (on) => `inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors ${on ? 'border-transparent bg-accent text-white shadow-sm' : 'border-[var(--line)] muted hover:text-[var(--text)]'}`;
+  return (
+    <div>
+      <Label>收取的文件夹</Label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={chip(true) + ' opacity-80'}><Check size={13} /> 收件箱</span>
+        {Array.isArray(list)
+          ? shown.map((f) => (
+              <button key={f.raw} onClick={() => toggle(f.raw)} className={chip(value.includes(f.raw))}>
+                {value.includes(f.raw) && <Check size={13} />}{f.name}
+              </button>
+            ))
+          : value.map((raw) => (
+              <button key={raw} onClick={() => toggle(raw)} className={chip(true)} title="点击取消">
+                <Check size={13} />{names[raw] || raw}
+              </button>
+            ))}
+        {!Array.isArray(list) && (
+          <button className={chip(false) + ' border-dashed'} onClick={load} disabled={list === 'loading' || !(d.imapHost || d.smtpHost) || !d.userName}>
+            {list === 'loading' ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} 其它文件夹
+          </button>
+        )}
+      </div>
+      {list && list.error && <div className="mt-1.5 text-[12px] text-red-500">{list.error}</div>}
+      {Array.isArray(list) && shown.length === 0 && <div className="muted mt-1.5 text-[12px]">邮箱里没有其它文件夹</div>}
     </div>
   );
 }
