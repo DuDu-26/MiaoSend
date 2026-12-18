@@ -454,7 +454,7 @@ export default function App() {
           {view === 'home' && (
             <>
               <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={inbox} filter={filter} selected={null} onSelect={openMail} wide todoOf={todoOf} boxFolders={cfg.inboxFolders} onExpand={() => { setFolder('inbox'); setView('mail'); }} onSettings={() => openSettings('inbox')} />
               </div>
               <div className="flex w-[300px] shrink-0 flex-col gap-2">
                 <MiniMonth todos={todos} onOpen={() => { setPlanDay(null); setView('cal'); }} onDay={(d) => { setPlanDay(d); setView('cal'); }} />
@@ -465,7 +465,7 @@ export default function App() {
           {view === 'mail' && (
             <>
               <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
-                <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} onSettings={() => openSettings('inbox')} />
+                <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
               </div>
               <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)}
                 onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
