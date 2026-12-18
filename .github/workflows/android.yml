@@ -43,6 +43,11 @@ jobs:
         run: |
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           echo "NDK_HOME=$NDK_HOME" >> "$GITHUB_ENV"
+          # 自带编译 OpenSSL 时要用到 aarch64-linux-android-ranlib / -ar，新版 NDK 只有 llvm-*，补个链接
+          TOOL="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          for t in ar ranlib nm strip; do sudo ln -sf "$TOOL/llvm-$t" "/usr/local/bin/aarch64-linux-android-$t"; done
+          echo "AR_aarch64_linux_android=$TOOL/llvm-ar" >> "$GITHUB_ENV"
+          echo "RANLIB_aarch64_linux_android=$TOOL/llvm-ranlib" >> "$GITHUB_ENV"
           npx tauri android init --ci
           RES=src-tauri/gen/android/app/src/main/res
           # 应用名用中文，图标用妙传的小猫
