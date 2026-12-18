@@ -88,8 +88,20 @@ export const FILTERS = [
   { id: '7d', name: '近一周', days: 7 },
   { id: 'all', name: '全部', days: 0 },
 ];
-/** 收件箱以外勾选收取的文件夹（列表里 boxName 不为空的邮件），按出现顺序 */
-export const mailBoxes = (items) => [...new Set(items.map((m) => m.boxName).filter(Boolean))];
+/** IMAP 文件夹名（修改版 UTF-7，如 &XeVPXA-TOP）→ 显示名（工作TOP），和后端 decode_mutf7 一致 */
+export function decodeMutf7(s = '') {
+  return s.replace(/&([^-]*)-/g, (_, b) => {
+    if (!b) return '&';
+    try {
+      const bin = atob(b.replace(/,/g, '/') + '==='.slice((b.length + 3) % 4));
+      let out = '';
+      for (let i = 0; i + 1 < bin.length; i += 2) out += String.fromCharCode((bin.charCodeAt(i) << 8) | bin.charCodeAt(i + 1));
+      return out;
+    } catch { return '&' + b + '-'; }
+  });
+}
+/** 收件箱以外勾选收取的文件夹：设置里勾的（没信也显示）+ 列表里出现的 */
+export const mailBoxes = (items, folders = []) => [...new Set([...folders.map(decodeMutf7), ...items.map((m) => m.boxName)].filter(Boolean))];
 export const filterName = (id) => (id?.startsWith('box:') ? id.slice(4) : FILTERS.find((x) => x.id === id)?.name);
 export function filterMails(items, filter, query = '', unreadOnly = false) {
   const box = filter?.startsWith('box:') ? filter.slice(4) : null;

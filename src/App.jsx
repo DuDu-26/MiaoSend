@@ -342,7 +342,7 @@ export default function App() {
   };
   const openCompose = () => setView('compose');
   const sidebar = (
-    <Sidebar inbox={inbox} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
+    <Sidebar inbox={inbox} boxFolders={cfg?.inboxFolders} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
       onSent={() => { setFolder('sent'); setSelected(null); setView('mail'); }} onPage={(p) => { setPlanDay(null); setView(p); }}
       onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} />
   );
@@ -579,7 +579,7 @@ function MobileShell(p) {
     );
   } else if (view === 'home' || view === 'mail') {
     // 时间筛选 + 勾选收取的其他文件夹（如 top）+ 已发送
-    const chips = [...FILTERS.map((f) => [f.id, f.name]), ...mailBoxes(inbox.items).map((b) => ['box:' + b, b]), ['sent', '已发送']];
+    const chips = [...FILTERS.map((f) => [f.id, f.name]), ...mailBoxes(inbox.items, cfg.inboxFolders).map((b) => ['box:' + b, b]), ['sent', '已发送']];
     const cur = folder === 'sent' ? 'sent' : filter;
     body = (
       <>

@@ -33,8 +33,8 @@ function NavItem({ icon: I, label, count, active, onClick, disabled }) {
   );
 }
 
-export function Sidebar({ inbox, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount }) {
-  const boxes = useMemo(() => mailBoxes(inbox.items), [inbox.items]);
+export function Sidebar({ inbox, boxFolders, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount }) {
+  const boxes = useMemo(() => mailBoxes(inbox.items, boxFolders || []), [inbox.items, boxFolders]);
   const counts = useMemo(() => Object.fromEntries([...FILTERS.map((f) => f.id), ...boxes.map((b) => 'box:' + b)].map((id) => [id, filterMails(inbox.items, id).length])), [inbox.items, boxes]);
   const inMail = page === 'home' || page === 'mail';
   return (
