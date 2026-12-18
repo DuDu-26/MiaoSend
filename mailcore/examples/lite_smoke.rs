@@ -18,7 +18,7 @@ fn main() {
     while p > 0 { let r = ib::prefetch(&dir, &cfg, "inbox").expect("prefetch"); println!("prefetch -> {}", r.pending); if r.pending == p { break; } p = r.pending; }
     for m in &ib::cached(&dir, &cfg, "inbox").items { println!("  #{} {} lite={} partial={} att={:?} | {}", m.uid, m.subject, m.lite, m.partial, m.attachments, m.path); }
     let u = ib::usage(&dir, &cfg); println!("usage total={} att={} mails={}", u.total, u.attachments, u.mails);
-    for uid in [2u32, 3, 4] {
+    for uid in [2u64, 3, 4] {
         let d = ib::open(&dir, &cfg, "inbox", uid).expect("open");
         println!("open #{} html={} text={:?} html_has_data_img={}", uid, d.html.is_some(), d.text.chars().take(20).collect::<String>(), d.html.as_deref().map(|h| h.contains("data:image/png;base64,") && h.len() > 100_000).unwrap_or(false));
         for at in &d.attachments {

@@ -80,19 +80,19 @@ async fn inbox_prefetch(app: AppHandle, folder: Option<String>) -> Result<mailco
 }
 
 #[tauri::command]
-async fn inbox_open(app: AppHandle, uid: u32, folder: Option<String>) -> Result<mailcore::inbox::MailDetail, String> {
+async fn inbox_open(app: AppHandle, uid: u64, folder: Option<String>) -> Result<mailcore::inbox::MailDetail, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
     blocking_retry(move || mailcore::inbox::open(&dir, &cfg, &f, uid)).await
 }
 
 #[tauri::command]
-async fn inbox_flag(app: AppHandle, uid: u32, flag: String, on: bool, folder: Option<String>) -> Result<(), String> {
+async fn inbox_flag(app: AppHandle, uid: u64, flag: String, on: bool, folder: Option<String>) -> Result<(), String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
     blocking_retry(move || mailcore::inbox::set_flag(&dir, &cfg, &f, uid, &flag, on)).await
 }
 
 #[tauri::command]
-async fn inbox_attachment(app: AppHandle, uid: u32, idx: usize, dest: Option<String>, open: Option<bool>, reveal: Option<bool>, folder: Option<String>) -> Result<String, String> {
+async fn inbox_attachment(app: AppHandle, uid: u64, idx: usize, dest: Option<String>, open: Option<bool>, reveal: Option<bool>, folder: Option<String>) -> Result<String, String> {
     let (dir, cfg, f) = (data_dir(&app), load_config(&app), folder_of(folder));
     blocking(move || {
         let p = mailcore::inbox::save_attachment(&dir, &cfg, &f, uid, idx, dest.as_deref().map(std::path::Path::new))?;
@@ -158,7 +158,7 @@ async fn inbox_folders(cfg: Config) -> Result<Vec<Value>, String> {
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ComposePayload {
-    uid: Option<u32>,
+    uid: Option<u64>,
     #[serde(flatten)]
     mail: mailcore::Outgoing,
     #[serde(default)]
@@ -251,7 +251,7 @@ async fn todo_sync_pull(app: AppHandle) -> Result<Value, String> {
 
 /// 界面合并完成：标记这些邮件已导入，记下收到的删除
 #[tauri::command]
-fn todo_sync_ack(app: AppHandle, uids: Vec<u32>, tombs: Vec<(String, i64)>, count: usize) -> Result<(), String> {
+fn todo_sync_ack(app: AppHandle, uids: Vec<u64>, tombs: Vec<(String, i64)>, count: usize) -> Result<(), String> {
     let (dir, cfg) = (data_dir(&app), load_config(&app));
     mailcore::todosync::record_tombs(&dir, &tombs)?;
     mailcore::todosync::note_received(&dir, count, None);
