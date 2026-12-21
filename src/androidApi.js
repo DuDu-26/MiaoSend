@@ -1,5 +1,6 @@
 // 安卓：在 Tauri 接口之上，换掉手机上用不了的桌面功能（选文件、打开附件、拖放），并接上手机原生能力
 import { invoke } from '@tauri-apps/api/core';
+import { appCacheDir, join } from '@tauri-apps/api/path';
 
 const native = (method, args = {}) => invoke('android_call', { method, args });
 
@@ -23,6 +24,13 @@ export function installAndroidApi() {
   };
   api.inboxReveal = async (uid, idx, folder = 'inbox') => native('shareFile', { path: await download(uid, idx, folder) });
   api.revealFile = (path) => native('shareFile', { path });
+
+  // 导出待办：手机上没有“另存为”，先写到缓存目录，再调系统分享（存到文件、发微信等）
+  api.pickExportPath = async (name) => join(await appCacheDir(), name);
+  api.writeExport = async (path, bytes) => {
+    await invoke('write_export', { path, data: Array.from(bytes), reveal: false });
+    await native('shareFile', { path });
+  };
   api.openFolder = async () => {};
   api.pickFolder = async () => null;
   api.pickSavePath = async () => null;

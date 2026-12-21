@@ -3,7 +3,7 @@ import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
   Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo, CalendarDays,
-  Inbox, PenSquare, RefreshCw, GripVertical,
+  Inbox, PenSquare, RefreshCw, GripVertical, Download,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
 import { MailList, Reader, Sidebar } from './views/Mail.jsx';
@@ -21,6 +21,7 @@ import SettingsDialog from './components/SettingsDialog.jsx';
 import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
+import ExportDialog from './components/ExportDialog.jsx';
 import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
@@ -546,6 +547,7 @@ function MobileShell(p) {
   const open = todos.filter((t) => !t.done).length;
   const go = (v) => { setSelected(null); setFolder('inbox'); setPlanDay(null); setView(v); };
   const iconBtn = 'flex size-10 items-center justify-center rounded-full active:bg-[var(--panel-2)]';
+  const [exporting, setExporting] = useState(false);
 
   const header = (title, extra) => (
     <header className="flex h-14 shrink-0 items-center gap-1 pl-5 pr-2">
@@ -596,7 +598,8 @@ function MobileShell(p) {
   } else if (view === 'todo') {
     body = (
       <>
-        {header('待办')}
+        {header('待办', <button className={iconBtn} aria-label="导出" onClick={() => setExporting(true)}><Download size={20} /></button>)}
+        <ExportDialog open={exporting} onOpenChange={setExporting} todos={todos} />
         <TodoPage todos={todos} api={todoApi} narrow onEdit={(t) => setEditing({ ...t, _exists: true })} onNew={(x) => setEditing(newTodo(x))} onOpenMail={openLinkedMail} />
       </>
     );

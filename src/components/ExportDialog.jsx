@@ -28,7 +28,7 @@ export default function ExportDialog({ open, onOpenChange, todos }) {
       if (!path) return;
       const bytes = kind === 'xlsx' ? exportXlsx(todos, range) : new TextEncoder().encode('\ufeff' + text.replace(/\n/g, '\r\n'));
       await window.api.writeExport(path, bytes);
-      toast.success(kind === 'xlsx' ? '已导出 Excel' : '已保存周报', { description: path });
+      toast.success(kind === 'xlsx' ? '已导出 Excel' : '已保存周报', { description: window.api.platform === 'android' ? undefined : path });
     } catch (e) { toast.error('导出失败', { description: String(e) }); } finally { setBusy(null); }
   }
   async function copy() {
