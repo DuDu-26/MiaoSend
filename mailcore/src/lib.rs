@@ -435,7 +435,8 @@ pub fn send_mail(cfg: &Config, o: &Outgoing) -> Result<SendResult, String> {
             let part = SinglePart::builder()
                 .header(RawContentType(format!("{}; name=\"{}\"", mime, enc)))
                 .header(RawDisposition(format!("attachment; filename=\"{}\"", enc)))
-                .body(Body::new(data));
+                // 附件一律 base64，纯文本附件也不按原文出现在邮件里
+                .body(Body::new_with_encoding(data, lettre::message::header::ContentTransferEncoding::Base64).unwrap_or_else(Body::new));
             mp = mp.singlepart(part);
         }
         builder.multipart(mp)

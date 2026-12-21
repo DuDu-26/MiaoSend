@@ -2,9 +2,11 @@
 //!
 //! 邮件格式（不限发件地址，只认格式）：
 //!   主题：[MiaoSend-Sync] 妙传待办同步（N 条）          —— 主题只用来快速认出，转发加了“Fw:”也认得
-//!   正文：-----BEGIN MIAOSEND SYNC-----
+//!   正文：一句说明；数据放在附件「妙传待办同步.txt」里（2.2.8 起，免得正文里的编码被邮件系统误判）：
+//!         -----BEGIN MIAOSEND SYNC-----
 //!         <base64url( 12 字节随机数 + AES-256-GCM 密文 )，每行 64 字>
 //!         -----END MIAOSEND SYNC-----
+//!   收的时候正文、附件里都找，旧版本发的（块在正文里）也认得；旧版本也会在附件里找，所以能读新格式。
 //!   密钥 = SHA-256("MiaoSend.todo-sync.v1" + 共享口令)。口令不对就解不开，等于同时做了防伪造和加密。
 //!   明文是 JSON：{ v:1, device, sentAt, items:[ 待办 | {id, deleted:true, updatedAt} ] }
 //!
@@ -158,11 +160,18 @@ pub fn unseal(pass: &str, b64: &str) -> Option<Vec<u8>> {
     cipher(pass).decrypt(Nonce::from_slice(&all[..12]), &all[12..]).ok()
 }
 
-/// 邮件正文：一句说明 + 标记块
-pub fn body_of(sealed: &str) -> String {
+const NOTE: &str = "这是妙传自动发送的待办同步邮件，另一端的妙传收到后会自动导入，请勿回复或修改。";
+/// 同步数据附件的文件名
+pub const ATTACH_NAME: &str = "妙传待办同步.txt";
+
+/// 标记块（附件内容）
+pub fn block_of(sealed: &str) -> String {
     let lines: Vec<String> = sealed.as_bytes().chunks(64).map(|c| String::from_utf8_lossy(c).to_string()).collect();
-    format!("这是妙传自动发送的待办同步邮件，另一端的妙传收到后会自动导入，请勿回复或修改。\r\n\r\n{}\r\n{}\r\n{}\r\n", BEGIN, lines.join("\r\n"), END)
+    format!("{}\r\n{}\r\n{}\r\n", BEGIN, lines.join("\r\n"), END)
 }
+
+/// 旧格式（2.2.7 及以前）：说明 + 标记块都在正文里。只留着测兼容
+pub fn body_of(sealed: &str) -> String { format!("{}\r\n\r\n{}", NOTE, block_of(sealed)) }
 
 /// 在一段文字里找标记块
 fn block_in(text: &str) -> Option<String> {
@@ -248,13 +257,19 @@ pub fn flush(data: &Path, cfg: &Config, force: bool) -> Result<usize, String> {
     let n = items.len();
     let payload = json!({ "v": 1, "device": device, "sentAt": now_ms(), "items": items });
     let sealed = seal(&cfg.todo_sync_key, serde_json::to_string(&payload).unwrap().as_bytes());
+    // 数据写成 txt 附件，正文只留一句说明
+    let dir = data.join("sync-out").join(format!("{}", now_ms()));
+    let file = dir.join(ATTACH_NAME);
+    std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&file, block_of(&sealed))).map_err(|e| format!("写同步文件失败：{}", e))?;
     let out = Outgoing {
         to: targets(cfg).into_iter().map(|a| Recipient { name: String::new(), address: a, checked: true }).collect(),
         subject: format!("[{}] 妙传待办同步（{} 条）", MARK, n),
-        body: body_of(&sealed),
+        body: NOTE.to_string(),
+        files: crate::file_info(&file.to_string_lossy()).into_iter().collect(),
         ..Default::default()
     };
     let r = crate::send_mail(&cfg.sync_send_config(), &out);
+    let _ = std::fs::remove_dir_all(data.join("sync-out"));
     let _g = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let mut s = load(data);
     match r {
@@ -333,6 +348,11 @@ mod tests {
         // 被转发成 HTML、包在引用里也能找出来
         let html = format!("<div>转发邮件</div><blockquote><p>{}</p></blockquote>", body.replace("\r\n", "<br>"));
         let raw = format!("Subject: Fw: [MiaoSend-Sync] x\r\nContent-Type: text/html; charset=utf-8\r\n\r\n{}", html);
+        let b = extract(raw.as_bytes()).unwrap();
+        assert_eq!(unseal("口令123", &b).unwrap(), br#"{"v":1,"items":[]}"#);
+        // 新格式：块在 base64 编码的 txt 附件里
+        let att = base64::engine::general_purpose::STANDARD.encode(block_of(&sealed));
+        let raw = format!("Subject: [MiaoSend-Sync] x\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"b\"\r\n\r\n--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n{}\r\n--b\r\nContent-Type: text/plain; name=\"x.txt\"\r\nContent-Disposition: attachment; filename=\"x.txt\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{}\r\n--b--\r\n", NOTE, att);
         let b = extract(raw.as_bytes()).unwrap();
         assert_eq!(unseal("口令123", &b).unwrap(), br#"{"v":1,"items":[]}"#);
     }

@@ -2123,7 +2123,7 @@ dependencies = [
 
 [[package]]
 name = "miaosend"
-version = "2.2.7"
+version = "2.2.8"
 dependencies = [
  "aes-gcm",
  "base64 0.22.1",
