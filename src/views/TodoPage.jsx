@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  AlertCircle, Bell, CalendarDays, CalendarRange, Check, CheckCircle2, ChevronRight, Circle, Clock, Hand, Inbox, ListTodo, Mail,
+  AlertCircle, Bell, Download, CalendarDays, CalendarRange, Check, CheckCircle2, ChevronRight, Circle, Clock, Hand, Inbox, ListTodo, Mail,
   Pencil, Plus, RotateCcw, Sun, Trash2,
 } from 'lucide-react';
 import { DatePanel } from '../components/DatePicker.jsx';
+import ExportDialog from '../components/ExportDialog.jsx';
 import {
   addDays, countdown, dayDiff, eventsByDay, fmtWhen, newTodo, parseQuick, reminders, shortDate, SMART, todayYmd, weekName,
 } from '../todo/todos.js';
@@ -236,6 +237,7 @@ function Detail({ t, api, onEdit, onOpenMail }) {
 }
 
 export default function TodoPage({ todos, api, onEdit, onNew, onOpenMail, narrow }) {
+  const [exporting, setExporting] = useState(false);
   const [smart, setSmart] = useState('all');
   const [by, setBy] = useState('date');
   const [selId, setSelId] = useState(null);
@@ -267,6 +269,7 @@ export default function TodoPage({ todos, api, onEdit, onNew, onOpenMail, narrow
               ))}
             </div>
           ) : null}
+          <button className="btn btn-ghost h-8 px-2.5 text-[13px]" title="导出待办，写周报、绩效用" onClick={() => setExporting(true)}><Download size={15} />导出</button>
         </div>
       ) : null}
       {smart !== 'done' ? <QuickAdd onAdd={add} defaults={defaults} /> : null}
@@ -325,6 +328,7 @@ export default function TodoPage({ todos, api, onEdit, onNew, onOpenMail, narrow
       </div>
       {listPane}
       <Detail t={sel} api={api} onEdit={onEdit} onOpenMail={onOpenMail} />
+      <ExportDialog open={exporting} onOpenChange={setExporting} todos={todos} />
     </div>
   );
 }

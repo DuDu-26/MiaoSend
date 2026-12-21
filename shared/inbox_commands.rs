@@ -102,6 +102,14 @@ async fn inbox_attachment(app: AppHandle, uid: u64, idx: usize, dest: Option<Str
     }).await
 }
 
+/// 导出的文件（待办 Excel / 周报）写到用户选的位置，写完在文件夹里显示
+#[tauri::command]
+fn write_export(path: String, data: Vec<u8>, reveal: Option<bool>) -> Result<(), String> {
+    std::fs::write(&path, &data).map_err(|e| format!("保存失败：{}", e))?;
+    if reveal.unwrap_or(true) { let _ = mailcore::inbox::reveal_path(std::path::Path::new(&path)); }
+    Ok(())
+}
+
 /// 用资源管理器打开一个目录（邮件存放目录）
 #[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {

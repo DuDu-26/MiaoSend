@@ -69,6 +69,8 @@ export function installMockApi() {
     inboxAttachment: async (uid, idx) => 'C:\\mock\\' + mockDetail(uid).attachments[idx].name,
     inboxTest: async () => { await new Promise((r) => setTimeout(r, 600)); return { ok: true, count: 286 }; },
     inboxFolders: async () => { await new Promise((r) => setTimeout(r, 500)); return [{ raw: 'INBOX', name: 'INBOX' }, { raw: 'top', name: 'top' }, { raw: '&XfJT0ZAB-', name: '已发送' }, { raw: '&g0l6P3ux-', name: '草稿箱' }, { raw: '&Ti1XC2xR-', name: '项目通知' }]; },
+    pickExportPath: async (name) => 'C:\\mock\\' + name,
+    writeExport: async () => {},
     inboxMove: async (to) => to,
     openFolder: async () => {},
     inboxReveal: async (uid, idx) => 'C:\\mock\\' + mockDetail(uid).attachments[idx].name,
