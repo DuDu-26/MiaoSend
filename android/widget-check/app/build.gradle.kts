@@ -6,6 +6,13 @@ plugins {
 
 val plugin = "../../../plugins/miaosend/android/src/main"
 
+// 只要小组件和通知这两份代码，插件主类依赖 Tauri，这里编不了
+val pluginSrc = layout.buildDirectory.dir("plugin-src").get().asFile
+copy {
+    from("$plugin/java") { exclude("**/MiaoSendPlugin.kt") }
+    into(pluginSrc)
+}
+
 android {
     namespace = "com.miaosend.plugin"
     compileSdk = 36
@@ -22,8 +29,7 @@ android {
     }
     kotlinOptions { jvmTarget = "1.8" }
     sourceSets["main"].apply {
-        java.srcDirs("src/main/java", "$plugin/java")
-        java.filter.exclude("**/MiaoSendPlugin.kt")
+        java.srcDirs("src/main/java", pluginSrc)
         res.srcDirs("$plugin/res")
     }
     lint { checkReleaseBuilds = false }
