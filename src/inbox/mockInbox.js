@@ -10,6 +10,7 @@ const D = [
   ['王建国', 'wangjg@cncc.cn', '关于做好岁末年初安全生产工作的通知', '各单位：岁末年初是安全生产的关键时期，为切实做好相关工作，现将有关事项通知如下。', today - 2 * 86400 + 15 * 3600, true, []],
   ['赵丽', 'zhaoli@cncc.cn', '差旅报销单据补充材料', '您 11 月提交的差旅报销单缺少住宿发票原件，请补充后交至财务部 2 楼。', today - 3 * 86400 + 11 * 3600, true, []],
   ['张敏', 'zhangmin@cncc.cn', '可研报告第二轮专家意见汇总', '附件为第二轮专家意见汇总表，请各专业负责人对照逐条回复，12 月 15 日前反馈。', today - 4 * 86400 + 9 * 3600, true, ['专家意见汇总.xlsx']],
+  ['刘洋', 'liuyang_design@163.com', '现场照片补充', '内网附件太大，从外网邮箱发您。', today - 5 * 86400, true, []],
   ['综合管理部', 'office@cncc.cn', '关于 2027 年元旦放假安排的通知', '根据国务院办公厅通知精神，结合公司实际，现将 2027 年元旦放假安排通知如下。', today - 9 * 86400, true, []],
 ];
 export const MOCK_MAILS = D.map(([fromName, fromAddr, subject, snippet, ts, seen, attachments, html], i) => ({
@@ -34,5 +35,5 @@ export const MOCK_SENT = [
   ['张三', 'zhangsan@cncc.cn', '回复：【会议通知】12 月 10 日项目评审会', '收到，我准时参加。', now - 3600, true, [], false, ['张敏']],
   ['张三', 'zhangsan@cncc.cn', '2027 年度预算编制材料（设计二所）', '王主任：附件是我们所的预算编制材料，请审阅。', now - 86400 - 7200, true, ['设计二所预算.xlsx'], false, ['王建国']],
 ].map(([fromName, fromAddr, subject, snippet, ts, seen, attachments, html, to], i) => ({
-  uid: 500 - i, fromName, fromAddr, subject, snippet, ts, date: '', seen, answered: false, flagged: false, size: 2000, attachments, partial: false, messageId: `s${i}@cncc.cn`, to,
+  uid: 500 - i, fromName, fromAddr, subject, snippet, ts, date: '', seen, answered: false, flagged: false, size: 2000, attachments, partial: false, messageId: `s${i}@cncc.cn`, to, rcpt: to.map((name) => ({ name, address: D.find((x) => x[0] === name)[1] })),
 }));
