@@ -3,12 +3,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { toast } from 'sonner';
 import {
-  AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, Folder, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
+  AlertTriangle, ArrowDown, BookUser, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, Folder, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
   Mail, Maximize2, Paperclip, ListFilter, Check, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { Avatar, FileBadge } from '../components/ui.jsx';
 import AddrInput from '../components/AddrInput.jsx';
 import { isAddr } from '../contacts/contacts.js';
+import { useContactBook } from '../contacts/useContacts.jsx';
 import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, notifySent, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
 import { shortDate } from '../todo/todos.js';
 
@@ -28,7 +29,7 @@ function NavItem({ icon: I, label, count, active, onClick, disabled }) {
   );
 }
 
-export function Sidebar({ inbox, boxFolders, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount }) {
+export function Sidebar({ inbox, boxFolders, sentCount, filter, onFilter, page, folder, onSent, onPage, onSettings, onCompose, todoCount, contactCount }) {
   const boxes = useMemo(() => mailBoxes(inbox.items, boxFolders || []), [inbox.items, boxFolders]);
   const counts = useMemo(() => Object.fromEntries([...FILTERS.map((f) => f.id), ...boxes.map((b) => 'box:' + b)].map((id) => [id, filterMails(inbox.items, id).length])), [inbox.items, boxes]);
   const inMail = page === 'home' || page === 'mail';
@@ -43,6 +44,7 @@ export function Sidebar({ inbox, boxFolders, sentCount, filter, onFilter, page, 
         <NavItem key={b} icon={Folder} label={b} count={counts['box:' + b]} active={inMail && folder === 'inbox' && filter === 'box:' + b} onClick={() => onFilter('box:' + b)} />
       ))}
       <NavItem icon={SendHorizontal} label="已发送" count={sentCount} active={page === 'mail' && folder === 'sent'} onClick={onSent} />
+      <NavItem icon={BookUser} label="联系人" count={contactCount} active={page === 'contacts'} onClick={() => onPage('contacts')} />
       <div className="muted mb-1 mt-5 px-3 text-[12px] font-semibold tracking-wider">事项</div>
       <NavItem icon={ListTodo} label="待办" count={todoCount} active={page === 'todo'} onClick={() => onPage('todo')} />
       <NavItem icon={CalendarDays} label="日历" active={page === 'cal'} onClick={() => onPage('cal')} />
@@ -225,7 +227,7 @@ function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
 
-export function Reader({ uid, inbox, cfg, contacts = [], onSent, onTodo, todo, compact }) {
+export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
   const folder = inbox.folder;
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
@@ -319,7 +321,7 @@ export function Reader({ uid, inbox, cfg, contacts = [], onSent, onTodo, todo, c
       </div>
       <AnimatePresence>
         {compose && detail ? (
-          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} contacts={contacts} onClose={() => setCompose(null)}
+          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} onClose={() => setCompose(null)}
             onSent={(h) => { setCompose(null); if (compose !== 'forward') inbox.patch(uid, { answered: true }); onSent?.(h); }} />
         ) : null}
       </AnimatePresence>
@@ -363,7 +365,8 @@ function quote(detail) {
   return head + (detail.text || '').trim();
 }
 
-function ReplyBox({ mode, detail, cfg, contacts, onClose, onSent, folder }) {
+function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
+  const { nameOf, touch } = useContactBook();
   const m = detail.meta;
   const me = (cfg.fromAddress || cfg.userName || '').toLowerCase();
   const initialTo = useMemo(() => {
@@ -399,7 +402,7 @@ function ReplyBox({ mode, detail, cfg, contacts, onClose, onSent, folder }) {
     } catch (e) { setSending(false); toast.error('准备附件失败', { description: String(e) }); return; }
     const res = await window.api.reply({
       uid: m.uid,
-      to: addrs.map((address) => ({ name: '', address, checked: true })),
+      to: addrs.map((address) => ({ name: nameOf(address), address, checked: true })),
       cc: [],
       subject,
       body: text.trim() + quote(detail),
@@ -408,7 +411,7 @@ function ReplyBox({ mode, detail, cfg, contacts, onClose, onSent, folder }) {
       text: text.trim(),
     });
     setSending(false);
-    if (res.ok) { toast.success(mode === 'forward' ? '已转发' : '已回复', { description: '发给 ' + addrs.join('、') }); notifySent(cfg, mode === 'forward' ? '已转发' : '已回复', '发给 ' + addrs.join('、')); onSent(res.history); }
+    if (res.ok) { touch(addrs); toast.success(mode === 'forward' ? '已转发' : '已回复', { description: '发给 ' + addrs.join('、') }); notifySent(cfg, mode === 'forward' ? '已转发' : '已回复', '发给 ' + addrs.join('、')); onSent(res.history); }
     else { toast.error('发送失败', { description: res.error, duration: 10000 }); notifySent(cfg, '发送失败', res.error); }
   }
 
@@ -417,7 +420,7 @@ function ReplyBox({ mode, detail, cfg, contacts, onClose, onSent, folder }) {
       className="absolute inset-x-3 bottom-3 rounded-2xl border hairline bg-[var(--panel)] p-3.5 shadow-2xl">
       <div className="flex items-center gap-2">
         <span className="shrink-0 text-[13px] font-semibold">{mode === 'forward' ? '转发' : mode === 'all' ? '回复全部' : '回复'}</span>
-        <AddrInput id="fw-to" up className="min-w-0 flex-1 rounded-[10px] bg-[var(--panel-2)] px-2.5" value={to} onChange={setTo} contacts={contacts} />
+        <AddrInput id="fw-to" up className="min-w-0 flex-1 rounded-[10px] bg-[var(--panel-2)] px-2.5" value={to} onChange={setTo} />
         <button className="btn btn-ghost icon-btn h-8 w-8" title="关闭" onClick={onClose}><X size={16} /></button>
       </div>
       <div className="muted mt-2 truncate px-1 text-[12.5px]">主题：{subject}</div>

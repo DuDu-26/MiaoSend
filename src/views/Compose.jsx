@@ -8,6 +8,7 @@ import {
 import { Dialog, FileBadge, Label } from '../components/ui.jsx';
 import AddrInput from '../components/AddrInput.jsx';
 import { isAddr } from '../contacts/contacts.js';
+import { useContactBook } from '../contacts/useContacts.jsx';
 import { formatSize, notifySent, IS_ANDROID } from '../util.js';
 
 const FONTS = [
@@ -78,7 +79,8 @@ function Menu({ label, items, onPick, width = 120 }) {
 // ---------------- 写信页 ----------------
 export function emptyDraft() { return { to: [], cc: [], bcc: [], subject: '', html: '', files: [], showCc: false }; }
 
-export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPickFiles, onClose }) {
+export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onClose }) {
+  const { nameOf, touch } = useContactBook();
   const ed = useRef(null);
   const [sending, setSending] = useState(false);
   const [templates, setTemplates] = useState([]);
@@ -140,6 +142,7 @@ export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPick
     toast.success('已存为模板「' + name + '」');
   }
 
+  const who = (list) => list.map((a) => nameOf(a) || a).join('、');
   async function send() {
     const all = [...draft.to, ...draft.cc, ...draft.bcc];
     const bad = all.filter((a) => !isAddr(a));
@@ -149,7 +152,7 @@ export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPick
     if (!draft.subject.trim() && !confirm('还没写主题，确定发送吗？')) return;
     if (!text && !draft.files.length) { toast.warning('正文是空的'); return; }
     setSending(true);
-    const rcp = (list) => list.map((address) => ({ name: contacts.find((c) => c.address.toLowerCase() === address.toLowerCase())?.name || '', address, checked: true }));
+    const rcp = (list) => list.map((address) => ({ name: nameOf(address), address, checked: true }));
     // 段落间距统一为 0（和编辑时看到的一样），否则 Outlook 等会给每段加空行
     const clone = ed.current.cloneNode(true);
     clone.querySelectorAll('p').forEach((el) => { if (!el.style.margin) el.style.margin = '0'; });
@@ -157,8 +160,9 @@ export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPick
     const res = await window.api.reply({ to: rcp(draft.to), cc: rcp(draft.cc), bcc: rcp(draft.bcc), subject: draft.subject.trim(), body: text, html, files: draft.files, text: draft.subject.trim() || text.slice(0, 60) });
     setSending(false);
     if (res.ok) {
-      toast.success('邮件已发出', { description: '发给 ' + all.join('、') + (res.sentWarning ? `（${res.sentWarning}）` : '') });
-      notifySent(cfg, '邮件已发出', '发给 ' + all.join('、'));
+      toast.success('邮件已发出', { description: '发给 ' + who(all) + (res.sentWarning ? `（${res.sentWarning}）` : '') });
+      notifySent(cfg, '邮件已发出', '发给 ' + who(all));
+      touch(all);
       onSent(res.history);
     } else { toast.error('发送失败', { description: res.error, duration: 10000 }); notifySent(cfg, '发送失败', res.error); }
   }
@@ -233,10 +237,10 @@ export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPick
           </>
         ) : <button className="btn btn-ghost icon-btn h-8 w-8" title="关闭（草稿会保留）" onClick={onClose}><X size={16} /></button>}
       </div>
-      <AddrInput id="cp-to" label="收件人" className="shrink-0 border-b hairline px-4" value={draft.to} onChange={(v) => set('to', v)} contacts={contacts} autoFocus={!draft.to.length} suggestFrequent
+      <AddrInput id="cp-to" label="收件人" className="shrink-0 border-b hairline px-4" value={draft.to} onChange={(v) => set('to', v)} autoFocus={!draft.to.length} suggestFrequent
         trailing={IS_ANDROID && !draft.showCc ? <button className="btn btn-ghost -mr-2 h-8 px-2 text-[13px]" onClick={() => set('showCc', true)}>抄送</button> : null} />
-      {draft.showCc ? <AddrInput id="cp-cc" label="抄送" className="shrink-0 border-b hairline px-4" value={draft.cc} onChange={(v) => set('cc', v)} contacts={contacts} /> : null}
-      {draft.showCc ? <AddrInput id="cp-bcc" label="密送" className="shrink-0 border-b hairline px-4" value={draft.bcc} onChange={(v) => set('bcc', v)} contacts={contacts} /> : null}
+      {draft.showCc ? <AddrInput id="cp-cc" label="抄送" className="shrink-0 border-b hairline px-4" value={draft.cc} onChange={(v) => set('cc', v)} /> : null}
+      {draft.showCc ? <AddrInput id="cp-bcc" label="密送" className="shrink-0 border-b hairline px-4" value={draft.bcc} onChange={(v) => set('bcc', v)} /> : null}
       <div className="flex h-11 shrink-0 items-center gap-2 border-b hairline px-4">
         <label htmlFor="cp-subj" className="muted w-[44px] shrink-0 text-[13px]">主题</label>
         <input id="cp-subj" value={draft.subject} onChange={(e) => set('subject', e.target.value)} className="h-full min-w-0 flex-1 bg-transparent text-[14px] font-medium outline-none" />
