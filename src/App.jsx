@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
@@ -16,6 +16,7 @@ import { useTodoSync } from './todo/useTodoSync.js';
 import { useReminderAlarms } from './todo/useReminderAlarms.js';
 import { usePhoneCalendar } from './todo/usePhoneCalendar.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
+import { buildContacts } from './contacts/contacts.js';
 import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
@@ -314,12 +315,8 @@ export default function App() {
   };
   useEffect(() => { window.__miaosendBack = () => backRef.current?.(); return () => { delete window.__miaosendBack; }; }, []);
   const todoOf = (m) => (m.messageId ? todos.find((t) => t.mail?.messageId === m.messageId) : null);
-  const contacts = (() => {
-    const map = new Map();
-    for (const r of cfg?.recipients || []) if (r.address) map.set(r.address.toLowerCase(), { name: r.name, address: r.address });
-    for (const m of inbox.items) if (m.fromAddr && !map.has(m.fromAddr.toLowerCase())) map.set(m.fromAddr.toLowerCase(), { name: m.fromName !== m.fromAddr ? m.fromName : '', address: m.fromAddr });
-    return [...map.values()];
-  })();
+  const contacts = useMemo(() => buildContacts({ recipients: cfg?.recipients, inbox: inbox.items, sent: sent.items, me: [cfg?.fromAddress, cfg?.userName] }),
+    [cfg?.recipients, cfg?.fromAddress, cfg?.userName, inbox.items, sent.items]);
   useEffect(() => {
     // 预览用：?view=mail 时自动选中第一封
     if (PREVIEW.get('view') === 'mail' && !selected && inbox.items.length) setSelected(inbox.items[0].uid);
@@ -542,7 +539,7 @@ export default function App() {
               <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
                 <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
               </div>
-              <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)}
+              <Reader key={folder} uid={selected} inbox={box} cfg={cfg} contacts={contacts} onSent={(h) => h && setHistory(h)}
                 onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
             </>
           )}
@@ -597,7 +594,7 @@ function MobileShell(p) {
           <button className="flex h-10 items-center gap-0.5 rounded-full pl-1.5 pr-3 text-[15px] active:bg-[var(--panel-2)]" onClick={() => setSelected(null)}><ChevronLeft size={22} />{folder === 'sent' ? '已发送' : '收件箱'}</button>
         </header>
         <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
-          <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)} compact
+          <Reader key={folder} uid={selected} inbox={box} cfg={cfg} contacts={contacts} onSent={(h) => h && setHistory(h)} compact
             onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
         </div>
       </>

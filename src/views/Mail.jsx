@@ -6,7 +6,9 @@ import {
   AlertTriangle, ArrowDown, CalendarDays, CalendarRange, Clock, CornerUpLeft, Download, Flag, Folder, FolderOpen, FolderSearch, Forward, Inbox, ListTodo, Loader2,
   Mail, Maximize2, Paperclip, ListFilter, Check, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
-import { FileBadge } from '../components/ui.jsx';
+import { Avatar, FileBadge } from '../components/ui.jsx';
+import AddrInput from '../components/AddrInput.jsx';
+import { isAddr } from '../contacts/contacts.js';
 import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, notifySent, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
 import { shortDate } from '../todo/todos.js';
 
@@ -14,13 +16,6 @@ const whoLabel = (m, folder) => (folder === 'sent' ? '发给 ' + ((m.to || []).j
 const avatarName = (m, folder) => (folder === 'sent' ? (m.to || [])[0] || '?' : senderLabel(m));
 
 const FILTER_ICON = { today: Sun, '3d': Clock, '7d': CalendarRange, all: Inbox };
-
-export function Avatar({ name = '?', size = 34 }) {
-  return (
-    <div className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.4, background: avatarColor(name) }}>{[...name.trim()][0] || '?'}</div>
-  );
-}
 
 function NavItem({ icon: I, label, count, active, onClick, disabled }) {
   return (
@@ -230,7 +225,7 @@ function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
 
-export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
+export function Reader({ uid, inbox, cfg, contacts = [], onSent, onTodo, todo, compact }) {
   const folder = inbox.folder;
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
@@ -324,7 +319,7 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
       </div>
       <AnimatePresence>
         {compose && detail ? (
-          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} onClose={() => setCompose(null)}
+          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} contacts={contacts} onClose={() => setCompose(null)}
             onSent={(h) => { setCompose(null); if (compose !== 'forward') inbox.patch(uid, { answered: true }); onSent?.(h); }} />
         ) : null}
       </AnimatePresence>
@@ -358,9 +353,6 @@ function AttCard({ a, busy, onAction }) {
 }
 
 // ---------------- 回复 / 转发 ----------------
-const parseAddrs = (s) => s.split(/[,，;；\s]+/).map((x) => x.trim()).filter(Boolean);
-const isAddr = (s) => /^[^\s@]+@[^\s@]+$/.test(s);
-
 function quote(detail) {
   const m = detail.meta;
   const head = ['', '', '------------------ 原始邮件 ------------------',
@@ -371,15 +363,15 @@ function quote(detail) {
   return head + (detail.text || '').trim();
 }
 
-function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
+function ReplyBox({ mode, detail, cfg, contacts, onClose, onSent, folder }) {
   const m = detail.meta;
   const me = (cfg.fromAddress || cfg.userName || '').toLowerCase();
   const initialTo = useMemo(() => {
-    if (mode === 'forward') return '';
+    if (mode === 'forward') return [];
     const main = detail.replyTo?.address || m.fromAddr;
     const list = [main];
     if (mode === 'all') for (const p of [...detail.to, ...detail.cc]) if (p.address && p.address.toLowerCase() !== me && !list.includes(p.address)) list.push(p.address);
-    return list.join('; ');
+    return list;
   }, [mode]);
   const [to, setTo] = useState(initialTo);
   const [text, setText] = useState('');
@@ -391,7 +383,7 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
   const subject = /^(回复|答复|re|转发|fw|fwd)\s*[:：]/i.test(m.subject) && mode !== 'forward' ? m.subject : prefix + m.subject;
 
   async function send() {
-    const addrs = parseAddrs(to);
+    const addrs = to;
     const bad = addrs.filter((a) => !isAddr(a));
     if (!addrs.length) { toast.warning('请填写收件人'); return; }
     if (bad.length) { toast.error('邮箱地址格式不对', { description: bad.join('、') }); return; }
@@ -425,9 +417,7 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
       className="absolute inset-x-3 bottom-3 rounded-2xl border hairline bg-[var(--panel)] p-3.5 shadow-2xl">
       <div className="flex items-center gap-2">
         <span className="shrink-0 text-[13px] font-semibold">{mode === 'forward' ? '转发' : mode === 'all' ? '回复全部' : '回复'}</span>
-        <input id="fw-to" className="field h-8 flex-1 text-[13px]" value={to} onChange={(e) => setTo(e.target.value)} placeholder="收件人邮箱，多个用分号隔开"
-          list="miaosend-contacts" />
-        <datalist id="miaosend-contacts">{cfg.recipients.map((r) => <option key={r.address} value={r.address}>{r.name}</option>)}</datalist>
+        <AddrInput id="fw-to" up className="min-w-0 flex-1 rounded-[10px] bg-[var(--panel-2)] px-2.5" value={to} onChange={setTo} contacts={contacts} />
         <button className="btn btn-ghost icon-btn h-8 w-8" title="关闭" onClick={onClose}><X size={16} /></button>
       </div>
       <div className="muted mt-2 truncate px-1 text-[12.5px]">主题：{subject}</div>
