@@ -7,6 +7,7 @@ import {
   Mail, Maximize2, Paperclip, ListFilter, Check, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { Avatar, FileBadge } from '../components/ui.jsx';
+import HtmlBody from '../components/HtmlBody.jsx';
 import AddrInput from '../components/AddrInput.jsx';
 import { isAddr } from '../contacts/contacts.js';
 import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, notifySent, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
@@ -203,24 +204,6 @@ function Empty({ icon: I, title, desc, action, spin }) {
 // ---------------- 读信 ----------------
 const personLabel = (p) => p.name || p.address;
 
-function HtmlBody({ html }) {
-  const ref = useRef(null);
-  const [h, setH] = useState(120);
-  const doc = useMemo(() => `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>
-    html,body{margin:0;background:#fff;color:#1f2937;font:14px/1.75 "Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;word-wrap:break-word;overflow-wrap:anywhere}
-    body{padding:18px 20px} img{max-width:100%;height:auto} table{max-width:100%} pre{white-space:pre-wrap}
-    blockquote{margin:0 0 0 4px;padding-left:12px;border-left:3px solid #e5e7eb;color:#6b7280}
-  </style></head><body>${html}</body></html>`, [html]);
-  const measure = () => {
-    try { const b = ref.current?.contentDocument?.documentElement; if (b) setH(Math.max(80, b.scrollHeight)); } catch { /* 跨源时忽略 */ }
-  };
-  useEffect(() => { const t = [150, 600, 1500].map((ms) => setTimeout(measure, ms)); return () => t.forEach(clearTimeout); }, [doc]);
-  return (
-    <iframe ref={ref} title="邮件正文" sandbox="allow-same-origin" srcDoc={doc} onLoad={measure}
-      className="w-full rounded-xl border hairline bg-white" style={{ height: h }} />
-  );
-}
-
 function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
@@ -303,7 +286,7 @@ export function Reader({ uid, inbox, cfg, contacts = [], onSent, onTodo, todo, c
           <div className="muted mt-10 flex items-center justify-center gap-2 text-[13px]"><Loader2 size={16} className="animate-spin" />正在打开…</div>
         ) : (
           <div className="pt-4">
-            {detail.html ? <HtmlBody html={detail.html} /> : <TextBody text={detail.text} />}
+            {detail.html ? <HtmlBody html={detail.html} compact={compact} /> : <TextBody text={detail.text} />}
             {detail.attachments.length ? (
               <div className="pt-5">
                 <div className="muted mb-2 text-[12.5px] font-medium">附件 {detail.attachments.length} 个 · {formatSize(detail.attachments.reduce((s, a) => s + a.size, 0))}</div>
