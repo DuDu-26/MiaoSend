@@ -1,0 +1,202 @@
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkDebugAarMetadata
+> Task :app:generateDebugResValues
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugNativeLibs NO-SOURCE
+> Task :app:processDebugManifestForPackage
+> Task :app:mergeLibDexDebug
+> Task :app:stripDebugDebugSymbols NO-SOURCE
+> Task :app:processDebugResources
+> Task :app:mergeExtDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:22:17 Unresolved reference 'activity'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:23:17 Unresolved reference 'activity'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:24:17 Unresolved reference 'activity'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:29:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:30:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:31:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:32:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:33:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:34:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:35:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:36:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:37:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:38:8 Unresolved reference 'app'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:46:2 Unresolved reference 'TauriPlugin'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:48:9 Unresolved reference 'Permission'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:49:9 Unresolved reference 'Permission'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:52:56 Unresolved reference 'Plugin'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:64:5 'load' overrides nothing.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:66:40 Unresolved reference 'ComponentActivity'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:66:60 Unresolved reference 'lifecycle'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:80:23 Unresolved reference 'ComponentActivity'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:80:43 Unresolved reference 'onBackPressedDispatcher'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:80:99 Unresolved reference 'OnBackPressedCallback'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:81:13 'handleOnBackPressed' overrides nothing.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:98:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:99:24 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:101:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:104:5 'onNewIntent' overrides nothing.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:139:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:140:28 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:141:17 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:143:28 Unresolved reference 'JSArray'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:201:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:202:28 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:203:17 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:204:17 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:209:5 'onResume' overrides nothing.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:210:5 'onPause' overrides nothing.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:213:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:214:32 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:215:24 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:221:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:222:28 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:223:24 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:226:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:230:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:231:30 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:232:35 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:238:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:239:31 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:240:16 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:240:55 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:240:59 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:246:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:247:27 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:248:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:251:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:252:31 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:253:41 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:259:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:260:27 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:261:28 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:267:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:273:33 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:275:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:276:34 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:277:26 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:278:73 Unresolved reference 'requestPermissionForAlias'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:282:6 Unresolved reference 'PermissionCallback'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:283:34 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:288:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:289:30 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:292:20 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:305:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:306:27 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:312:9 Unresolved reference 'startActivityForResult'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:315:6 Unresolved reference 'ActivityCallback'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:316:28 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:316:44 Unresolved reference 'ActivityResult'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:317:27 Unresolved reference 'data'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:319:20 Unresolved reference 'resultCode'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:320:29 Unresolved reference 'clipData'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:321:31 Argument type mismatch: actual type is 'kotlin.Unit', but 'K' was expected.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:321:54 Unresolved reference 'itemCount'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:321:79 Unresolved reference 'getItemAt'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:322:18 Argument type mismatch: actual type is 'R?', but 'K' was expected.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:322:23 Unresolved reference 'data'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:322:29 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:322:33 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:325:21 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:326:28 Unresolved reference 'JSArray'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:340:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:341:26 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:342:27 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:349:20 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:351:20 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:355:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:356:27 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:357:27 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:364:20 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:369:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:370:25 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:373:17 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:380:37 Unresolved reference 'getPermissionState'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:380:71 Unresolved reference 'PermissionState'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:382:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:383:36 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:384:26 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:386:28 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:388:13 Unresolved reference 'requestPermissionForAlias'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:392:6 Unresolved reference 'PermissionCallback'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:393:36 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:394:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:428:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:429:30 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:430:42 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:431:19 Unresolved reference 'JSArray'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:443:25 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:443:36 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:443:42 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:444:21 Unresolved reference 'put'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:445:21 Unresolved reference 'put'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:446:21 Unresolved reference 'put'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:447:21 Unresolved reference 'put'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:448:21 Unresolved reference 'put'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:452:24 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:476:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:477:30 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:478:42 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:479:27 Unresolved reference 'getArgs'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:522:60 Unresolved reference 'length'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:525:73 Unresolved reference 'getInt'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:540:32 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:542:24 Unresolved reference 'reject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:548:6 Unresolved reference 'Command'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:549:31 Unresolved reference 'Invoke'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:550:50 Unresolved reference 'JSObject'.
+e: file:///home/runner/work/MiaoSend/MiaoSend/plugins/miaosend/android/src/main/java/com/miaosend/plugin/MiaoSendPlugin.kt:556:28 Unresolved reference 'JSObject'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797935255001.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 11s
+26 actionable tasks: 26 executed
