@@ -14,6 +14,7 @@ import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONArray
@@ -162,7 +163,8 @@ object Widgets {
             for (id in ids(ctx, MainWidget::class.java)) am.updateAppWidget(id, main(ctx, s, height(am, id, 200)))
             for (id in ids(ctx, SmallWidget::class.java)) am.updateAppWidget(id, small(ctx, s, height(am, id, 170)))
             atMidnight(ctx)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("MiaoSendWidget", "refresh", e)
         }
     }
 
@@ -299,8 +301,8 @@ object Widgets {
         softButton(rv, R.id.mw_send_bg, R.id.mw_send_icon, s.accent)
 
         // 高度怎么分：待办优先，够高才在下面放未读邮件；待办少时多放几封
-        val row = 38 * s.scale
-        val mail = 50 * s.scale
+        val row = 38 * maxOf(1f, s.scale / 1.4f)
+        val mail = 48 * maxOf(1f, s.scale / 1.2f)
         val room = h - 72f
         val n = if (s.mails.isEmpty() || h < 200) 0 else {
             val base = if (h < 300) 1 else if (h < 400) 2 else 3
@@ -350,7 +352,7 @@ object Widgets {
         rv.setTextViewText(R.id.mw_week, "周" + "日一二三四五六"[now.get(Calendar.DAY_OF_WEEK) - 1])
         rv.setTextColor(R.id.mw_week, s.accent)
         rv.tint(R.id.mw_add_bg, s.accent)
-        fillTodos(ctx, s, rv, ((h - 64) / (32 * s.scale)).toInt().coerceAtLeast(1), true)
+        fillTodos(ctx, s, rv, ((h - 64) / (32 * maxOf(1f, s.scale / 1.3f))).toInt().coerceAtLeast(1), true)
         rv.setOnClickPendingIntent(R.id.mw_bg, open(ctx, kind("todos")))
         rv.setOnClickPendingIntent(R.id.mw_date, open(ctx, kind("cal")))
         rv.setOnClickPendingIntent(R.id.mw_add, open(ctx, kind("newTodo")))

@@ -1,6 +1,0 @@
-<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
-<map>
-    <string name="reminders">[]</string>
-    <string name="cache">/data/user/0/com.miaosend.app/cache</string>
-    <string name="data">/data/user/0/com.miaosend.app</string>
-</map>

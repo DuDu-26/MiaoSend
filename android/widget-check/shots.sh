@@ -17,7 +17,8 @@ n=re.findall(r'content-desc="完成"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"
 a=list(map(int,n[0])); print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
 )
-adb shell "input tap $XY & for i in 1 2 3 4 5 6; do screencap -p /sdcard/c\$i.png; date +%s.%N; done"
+adb logcat -c
+adb shell "input tap $XY & for i in 1 2 3 4 5 6; do screencap -p /sdcard/c\$i.png; date +%T.%N; done" > "$OUT/times.txt"
 for i in 1 2 3 4 5 6; do adb exec-out cat /sdcard/c$i.png > "$OUT/checked-$i.png"; done; sleep 4; adb exec-out screencap -p > "$OUT/checked2.png"
 adb shell run-as $H cat shared_prefs/miaosend_widget.xml > "$OUT/ops.xml"
 show empty --es seed empty --es items main:10:10:390:190,main:10:215:390:330,small:10:560:190:190
@@ -30,5 +31,5 @@ show forceddark --es mode dark --es theme green --es items main:10:10:390:330,sm
 adb shell settings put system font_scale 1.3; sleep 2
 show bigfont --es items main:10:10:390:190,main:10:215:390:330,small:10:560:190:190
 adb shell settings put system font_scale 1.0
-adb logcat -d | grep -E "WidgetCheck|AndroidRuntime|AppWidget|RemoteViews" | tail -80 > "$OUT/log.txt"
+adb logcat -d | grep -E "WidgetCheck|AndroidRuntime|MiaoSend|RemoteViews" | tail -80 > "$OUT/log.txt"
 exit 0

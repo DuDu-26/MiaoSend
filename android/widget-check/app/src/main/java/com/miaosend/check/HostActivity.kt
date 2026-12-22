@@ -80,6 +80,7 @@ class HostActivity : Activity() {
             t.put(todo("b", "合同评审意见反馈", day(-2)))
             t.put(todo("c", "安全培训签到表", day(3)))
         }
+        if (kind == "few") t.put(todo("f", "提交差旅报销", day(1), done = true))
         if (kind == "full") {
             t.put(todo("d", "整理项目档案", day(20), nodes = JSONArray().put(JSONObject().put("id", "n").put("title", "交初稿").put("date", day(6)).put("done", false))))
             t.put(todo("e", "买打印纸", ""))
