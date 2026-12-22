@@ -17,7 +17,7 @@ n=re.findall(r'content-desc="完成"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"
 a=list(map(int,n[0])); print((a[0]+a[2])//2,(a[1]+a[3])//2)
 P
 )
-adb shell input tap $XY; sleep 4; adb exec-out screencap -p > "$OUT/checked.png"
+adb shell input tap $XY; sleep 1.2; adb exec-out screencap -p > "$OUT/checked.png"; sleep 4; adb exec-out screencap -p > "$OUT/checked2.png"
 adb shell run-as $H cat shared_prefs/miaosend_widget.xml > "$OUT/ops.xml"
 show empty --es seed empty --es items main:10:10:390:190,main:10:215:390:330,small:10:560:190:190
 show few --es seed few --es items main:10:10:390:300,main:10:325:390:440 --es theme purple

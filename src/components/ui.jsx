@@ -1,4 +1,4 @@
-import { extColor, IS_ANDROID } from '../util.js';
+import { avatarColor, extColor, IS_ANDROID } from '../util.js';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { FileText, MessageSquareText, X } from 'lucide-react';
@@ -48,6 +48,13 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         </div>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
+  );
+}
+
+export function Avatar({ name = '?', size = 34 }) {
+  return (
+    <div className="flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
+      style={{ width: size, height: size, fontSize: size * 0.4, background: avatarColor(name) }}>{[...name.trim()][0] || '?'}</div>
   );
 }
 

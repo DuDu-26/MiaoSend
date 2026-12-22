@@ -2,7 +2,8 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mw_row"
     android:layout_width="match_parent"
-    android:layout_height="38sp"
+    android:layout_height="wrap_content"
+    android:minHeight="38dp"
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingEnd="18dp">
@@ -10,7 +11,7 @@
     <FrameLayout
         android:id="@+id/mw_tick"
         android:layout_width="54dp"
-        android:layout_height="match_parent"
+        android:layout_height="38dp"
         android:contentDescription="完成">
 
         <ImageView

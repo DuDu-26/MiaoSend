@@ -3,7 +3,7 @@ import { AnimatePresence, motion, Reorder } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import {
   Check, CheckCircle2, ChevronLeft, XCircle, History, Plus, Send, Settings, AlertTriangle, Loader2, ListTodo, CalendarDays,
-  Inbox, PenSquare, RefreshCw, GripVertical, Download,
+  BookUser, Inbox, PenSquare, RefreshCw, GripVertical, Download,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
 import { MailList, Reader, readHiddenBoxes, Sidebar } from './views/Mail.jsx';
@@ -17,6 +17,9 @@ import { useReminderAlarms } from './todo/useReminderAlarms.js';
 import { useWidget } from './todo/useWidget.js';
 import { usePhoneCalendar } from './todo/usePhoneCalendar.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
+import { ContactsProvider, useContacts } from './contacts/useContacts.jsx';
+import ContactPicker from './components/ContactPicker.jsx';
+import ContactsPage from './views/ContactsPage.jsx';
 import { useInbox } from './inbox/useInbox.js';
 import { FileBadge, Switch, TextBadge } from './components/ui.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
@@ -24,6 +27,7 @@ import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
 import ExportDialog from './components/ExportDialog.jsx';
+import { mergeRecipients } from './contacts/contacts.js';
 import { applyMode, applyTheme, historyTitle, formatSize, isReady, notifySent, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
@@ -85,6 +89,8 @@ export default function App() {
   const [draft, setDraft] = useState(emptyDraft);
   const [editing, setEditing] = useState(null); // 正在编辑的待办
   const [planDay, setPlanDay] = useState(null);
+  const [contactSel, setContactSel] = useState(null);
+  const [quickPick, setQuickPick] = useState(false); // 选快速发送的收件人
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -105,7 +111,7 @@ export default function App() {
     const recipients = c.recipients.filter((r) => r.checked);
     if (!isReady(c)) {
       toast.warning('还没设置好', { description: '请先填写邮件服务器、发件地址，并勾选收件人。' });
-      openSettings(!c.smtpHost || !c.fromAddress ? 'server' : 'recipients');
+      if (!c.smtpHost || !c.fromAddress) openSettings('server'); else setQuickPick(true);
       return false;
     }
     if (!list.length && !typed.trim()) return false;
@@ -163,7 +169,7 @@ export default function App() {
       setCfg(r.config);
       cfgRef.current = r.config;
       setHistory(r.history || []);
-      if (!isReady(r.config)) setTimeout(() => openSettings(!r.config.smtpHost ? 'server' : 'recipients'), 350);
+      if (!isReady(r.config)) setTimeout(() => (r.config.smtpHost && r.config.fromAddress ? setQuickPick(true) : openSettings('server')), 350);
       if (r.incoming?.length) setTimeout(() => addFiles(r.incoming, r.launchedWithFiles), 200);
     });
     return window.api.onIncoming((list) => {
@@ -310,22 +316,26 @@ export default function App() {
   // 手机返回键：先关弹窗，再回上一页，都没有时交给系统（退到后台）
   const backRef = useRef(null);
   backRef.current = () => {
+    // 选联系人、编辑联系人这类弹窗：等同按 Esc，关最上面一个
+    if (document.querySelector('[role=dialog][data-state=open]')) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true; }
     if (editing) { setEditing(null); return true; }
     if (settingsOpen) { setSettingsOpen(false); return true; }
     if (historyOpen) { setHistoryOpen(false); return true; }
     if (view === 'mail' && folder === 'sent' && selected) { setSelected(null); return true; }
     if (view === 'mail' || view === 'compose') { setSelected(null); setFolder('inbox'); setView('home'); return true; }
+    if (view === 'contacts' && contactSel) { setContactSel(null); return true; }
     if (view !== 'home') { setView('home'); return true; }
     return false;
   };
   useEffect(() => { window.__miaosendBack = () => backRef.current?.(); return () => { delete window.__miaosendBack; }; }, []);
   const todoOf = (m) => (m.messageId ? todos.find((t) => t.mail?.messageId === m.messageId) : null);
-  const contacts = (() => {
-    const map = new Map();
-    for (const r of cfg?.recipients || []) if (r.address) map.set(r.address.toLowerCase(), { name: r.name, address: r.address });
-    for (const m of inbox.items) if (m.fromAddr && !map.has(m.fromAddr.toLowerCase())) map.set(m.fromAddr.toLowerCase(), { name: m.fromName !== m.fromAddr ? m.fromName : '', address: m.fromAddr });
-    return [...map.values()];
-  })();
+  const contacts = useContacts(cfg, inbox, sent);
+  // 联系人要用到发过信的人：第一次用这一版时把已发送也收一次
+  useEffect(() => {
+    if (!sent.ready || localStorage.getItem('miaosend.sentHarvest')) return;
+    const t = setTimeout(() => { localStorage.setItem('miaosend.sentHarvest', '1'); sent.sync(); }, 15000);
+    return () => clearTimeout(t);
+  }, [sent.ready, sent.sync]);
   useEffect(() => {
     // 预览用：?view=mail 时自动选中第一封
     if (PREVIEW.get('view') === 'mail' && !selected && inbox.items.length) setSelected(inbox.items[0].uid);
@@ -383,7 +393,17 @@ export default function App() {
   const sidebar = (
     <Sidebar inbox={inbox} boxFolders={cfg?.inboxFolders} sentCount={sent.items.length || null} filter={filter} onFilter={goFilter} page={view} folder={folder}
       onSent={() => { setFolder('sent'); setSelected(null); setView('mail'); }} onPage={(p) => { setPlanDay(null); setView(p); }}
-      onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} />
+      onSettings={() => openSettings('inbox')} onCompose={openCompose} todoCount={todos.filter((t) => !t.done).length || null} contactCount={contacts.people.length || null} />
+  );
+  const setRecipients = (recipients) => saveCfg({ ...cfgRef.current, recipients });
+  const contactsPage = (mobile) => (
+    <ContactsPage inbox={inbox} sent={sent} recipients={cfg.recipients} onRecipients={setRecipients} selected={contactSel} onSelect={setContactSel} mobile={mobile} onBack={() => setView('home')}
+      onOpenMail={(m, f) => { setFolder(f); setFilter('all'); setSelected(m.uid); setView('mail'); }}
+      onCompose={(to) => {
+        // 有没写完的信就加进收件人，否则开一封新的
+        setDraft((d) => (d.subject || d.files.length || d.html.replace(/<[^>]*>|&nbsp;|\s/g, '') ? { ...d, to: [...new Set([...d.to, ...to])] } : { ...d, to }));
+        setView('compose');
+      }} />
   );
 
   const sendPage = (
@@ -407,7 +427,7 @@ export default function App() {
           <section>
             <div className="mb-2.5 flex items-center justify-between">
               <h2 className="section-title">收件人</h2>
-              <button className="link" onClick={() => openSettings('recipients')}>管理</button>
+              <button className="link" onClick={() => setQuickPick(true)}>管理</button>
             </div>
             <div className="flex flex-wrap gap-2">
               {cfg.recipients.map((r, i) => (
@@ -427,7 +447,7 @@ export default function App() {
                   {recipientLabel(r)}
                 </motion.button>
               ))}
-              <button onClick={() => openSettings('recipients')} title="添加收件人" className="muted flex size-[34px] items-center justify-center rounded-full border border-dashed border-[var(--line-strong)] hover:border-[var(--accent)] hover:text-accent">
+              <button onClick={() => setQuickPick(true)} title="添加收件人" className="muted flex size-[34px] items-center justify-center rounded-full border border-dashed border-[var(--line-strong)] hover:border-[var(--accent)] hover:text-accent">
                 <Plus size={16} />
               </button>
             </div>
@@ -460,7 +480,7 @@ export default function App() {
 
           {!ready && (
             <button
-              onClick={() => openSettings(!cfg.smtpHost || !cfg.fromAddress ? 'server' : 'recipients')}
+              onClick={() => (!cfg.smtpHost || !cfg.fromAddress ? openSettings('server') : setQuickPick(true))}
               className="flex items-center gap-2.5 rounded-[14px] border border-brand-orange/30 bg-brand-orange/10 px-4 py-3 text-left text-[13px] hover:bg-brand-orange/15"
             >
               <AlertTriangle size={16} className="shrink-0 text-brand-orange" />
@@ -494,6 +514,8 @@ export default function App() {
     <>
       <TodoEditor open={!!editing} onOpenChange={(o) => !o && setEditing(null)} todo={editing} todos={todos} onSave={todoApi.upsert} onDelete={todoApi.remove} onOpenMail={openLinkedMail} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveSettings} todoSync={todoSync} phoneCal={phoneCal} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
+      <ContactPicker open={quickPick} onOpenChange={setQuickPick} title="快速发送给谁" value={cfg.recipients.map((r) => r.address)}
+        onDone={(list) => setRecipients(mergeRecipients(cfg.recipients, list, contacts.nameOf))} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
       <Toaster position="top-center" offset={IS_ANDROID ? TOAST_TOP : 14} mobileOffset={IS_ANDROID ? TOAST_TOP : 14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
@@ -502,12 +524,13 @@ export default function App() {
 
   if (IS_ANDROID) {
     return (
-      <MobileShell {...{ view, setView, narrow, inbox, sent, box, folder, setFolder, filter, setFilter, selected, setSelected, todos, todoApi, todoOf, cfg,
-        sendPage, setHistory, openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contacts, addAttachments, dialogs }} />
+      <ContactsProvider value={contacts}><MobileShell {...{ view, setView, narrow, inbox, sent, box, folder, setFolder, filter, setFilter, selected, setSelected, todos, todoApi, todoOf, cfg,
+        sendPage, setHistory, openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contactsPage, addAttachments, dialogs }} /></ContactsProvider>
     );
   }
 
   return (
+    <ContactsProvider value={contacts}>
     <div className="flex h-full flex-col" onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
       {/* 顶栏 */}
       <header className="flex h-[60px] shrink-0 items-center gap-4 pl-4 pr-3">
@@ -558,8 +581,9 @@ export default function App() {
           {view === 'cal' && (
             <CalendarPage todos={todos} focusDay={planDay} narrow={narrow} onOpen={(t) => setEditing({ ...t, _exists: true })} onToggle={todoApi.toggle} onNew={(p) => setEditing(newTodo(p))} />
           )}
+          {view === 'contacts' && contactsPage(false)}
           {view === 'compose' && (
-            <Compose draft={draft} setDraft={setDraft} cfg={cfg} contacts={contacts}
+            <Compose draft={draft} setDraft={setDraft} cfg={cfg}
               onPickFiles={async () => addAttachments(await window.api.pickFiles())}
               onClose={() => setView('home')}
               onSent={(h) => { if (h) setHistory(h); setDraft(emptyDraft()); setView('home'); if (cfg.inboxEnabled) setTimeout(() => sent.sync(), 1500); }} />
@@ -569,6 +593,7 @@ export default function App() {
 
       {dialogs}
     </div>
+    </ContactsProvider>
   );
 }
 
@@ -577,9 +602,9 @@ const TABS = [['home', Inbox, '邮件'], ['todo', ListTodo, '待办'], ['cal', C
 
 function MobileShell(p) {
   const { view, setView, inbox, sent, box, folder, setFolder, filter, setFilter, selected, setSelected, todos, todoApi, todoOf, cfg, sendPage, setHistory,
-    openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contacts, addAttachments, dialogs } = p;
-  const tab = view === 'mail' || view === 'compose' ? 'home' : view;
-  const sub = (view === 'mail' && selected) || view === 'compose';
+    openTodoFromMail, openLinkedMail, setEditing, setPlanDay, planDay, openSettings, setHistoryOpen, draft, setDraft, contactsPage, addAttachments, dialogs } = p;
+  const tab = view === 'mail' || view === 'compose' || view === 'contacts' ? 'home' : view;
+  const sub = (view === 'mail' && selected) || view === 'compose' || view === 'contacts';
   const reading = view === 'mail' && selected;
   const unread = inbox.items.filter((m) => !m.seen).length;
   const open = todos.filter((t) => !t.done).length;
@@ -608,10 +633,12 @@ function MobileShell(p) {
         </div>
       </>
     );
+  } else if (view === 'contacts') {
+    body = contactsPage(true);
   } else if (view === 'compose') {
     body = (
       <div className="flex min-h-0 flex-1 flex-col px-2 pb-2 pt-2">
-        <Compose draft={draft} setDraft={setDraft} cfg={cfg} contacts={contacts}
+        <Compose draft={draft} setDraft={setDraft} cfg={cfg}
           onPickFiles={async () => addAttachments(await window.api.pickFiles())}
           onClose={() => setView('home')}
           onSent={(h) => { if (h) setHistory(h); setDraft(emptyDraft()); setView('home'); if (cfg.inboxEnabled) setTimeout(() => sent.sync(), 1500); }} />
@@ -625,6 +652,7 @@ function MobileShell(p) {
       <>
         {header('邮件', <>
           <button className={iconBtn} aria-label="收信" onClick={() => box.sync(true)} disabled={box.syncing}><RefreshCw size={20} className={box.syncing ? 'animate-spin' : ''} /></button>
+          <button className={iconBtn} aria-label="联系人" onClick={() => setView('contacts')}><BookUser size={20} /></button>
           <button className={iconBtn} aria-label="写信" onClick={() => setView('compose')}><PenSquare size={20} /></button>
         </>)}
         <ChipBar chips={chips} cur={cur} onPick={(id) => { setSelected(null); if (id === 'sent') { setFolder('sent'); setView('mail'); } else { setFilter(id); setFolder('inbox'); setView('home'); } }} />

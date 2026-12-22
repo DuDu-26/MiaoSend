@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, LayoutList, ListTodo, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
-import { Dialog, Label, Switch } from './ui.jsx';
+import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, LayoutList, ListTodo, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, X, XCircle } from 'lucide-react';
+import { Avatar, Dialog, Label, Switch } from './ui.jsx';
+import ContactPicker from './ContactPicker.jsx';
+import { mergeRecipients } from '../contacts/contacts.js';
+import { useContactBook } from '../contacts/useContacts.jsx';
 import SyncTab from './SyncTab.jsx';
 import PhoneCalendarTab from './PhoneCalendarTab.jsx';
 import NotifyTab from './NotifyTab.jsx';
-import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor, IS_ANDROID } from '../util.js';
+import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor, recipientLabel, IS_ANDROID } from '../util.js';
 
 const SECURITY = [
   { id: 'none', name: '无加密', port: 25 },
@@ -37,6 +40,8 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   }
   const [d, setD] = useState(cfg);
   const [showPass, setShowPass] = useState(false);
+  const { nameOf } = useContactBook();
+  const [picking, setPicking] = useState(false);
   const [test, setTest] = useState(null); // null | 'loading' | {ok, error}
   const [itest, setItest] = useState(null);
   const [focusField, setFocusField] = useState('body');
@@ -49,7 +54,6 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   useEffect(() => { if (open) { setD({ ...cfg, recipients: cfg.recipients.map((r) => ({ ...r })) }); setTest(null); setItest(null); } }, [open]);
   if (!d) return null;
   const set = (k, v) => setD((p) => ({ ...p, [k]: v }));
-  const setR = (i, k, v) => setD((p) => ({ ...p, recipients: p.recipients.map((r, j) => (j === i ? { ...r, [k]: v } : r)) }));
 
   async function runTest() {
     setTest('loading');
@@ -57,15 +61,6 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
   }
 
   async function save() {
-    const recipients = d.recipients
-      .map((r) => ({ ...r, name: r.name.trim(), address: r.address.trim() }))
-      .filter((r) => r.address || r.name);
-    const bad = recipients.filter((r) => !/^[^\s@]+@[^\s@]+$/.test(r.address));
-    if (bad.length) {
-      onTabChange('recipients');
-      toast.error('收件人地址格式不对', { description: bad.map((r) => r.address || r.name).join('、') });
-      return;
-    }
     if (d.todoSyncEnabled && (!/@/.test(d.todoSyncTo || '') || !d.todoSyncKey)) {
       onTabChange('sync');
       toast.error('请填写“同步到”的邮箱和同步口令');
@@ -75,7 +70,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     const syncPart = { todoSyncTo: (d.todoSyncTo || '').trim(), todoSyncSend: acc(d.todoSyncSend, 25, 993), todoSyncRecv: acc(d.todoSyncRecv, 25, 993) };
     let fromAddress = d.fromAddress.trim();
     if (!fromAddress && d.userName.includes('@')) fromAddress = d.userName.trim();
-    await onSave({ ...d, ...syncPart, imapHost: (d.imapHost || '').trim(), imapPort: Number(d.imapPort) || 993, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, recipients, smtpPort: Number(d.smtpPort) || 25 });
+    await onSave({ ...d, ...syncPart, imapHost: (d.imapHost || '').trim(), imapPort: Number(d.imapPort) || 993, smtpHost: d.smtpHost.trim(), userName: d.userName.trim(), fromAddress, smtpPort: Number(d.smtpPort) || 25 });
     toast.success('设置已保存');
     onOpenChange(false);
   }
@@ -254,22 +249,18 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
 
         <Tabs.Content value="recipients" className="outline-none">
-          <div className="space-y-2">
-            <AnimatePresence initial={false}>
-              {d.recipients.map((r, i) => (
-                <motion.div key={i} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="grid grid-cols-[120px_1fr_36px] gap-2">
-                  <input className="field" value={r.name} onChange={(e) => setR(i, 'name', e.target.value)} placeholder="名称" />
-                  <input className="field" value={r.address} onChange={(e) => setR(i, 'address', e.target.value)} placeholder="邮箱地址" autoFocus={!r.address && !r.name} />
-                  <button className="btn btn-ghost icon-btn hover:!text-red-500" title="删除" onClick={() => setD((p) => ({ ...p, recipients: p.recipients.filter((_, j) => j !== i) }))}>
-                    <Trash2 size={16} />
-                  </button>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+          <div className="space-y-1.5">
+            {d.recipients.map((r, i) => (
+              <div key={r.address + i} className="flex items-center gap-3 rounded-xl bg-[var(--panel-2)] py-2 pl-3 pr-1.5">
+                <Avatar name={recipientLabel(r)} size={34} />
+                <div className="min-w-0 flex-1"><div className="truncate text-[14px] font-medium">{recipientLabel(r)}</div>{r.name ? <div className="muted truncate text-[12.5px]">{r.address}</div> : null}</div>
+                <button className="btn btn-ghost icon-btn hover:!text-red-500" title="移出快速发送" onClick={() => setD((p) => ({ ...p, recipients: p.recipients.filter((_, j) => j !== i) }))}><X size={16} /></button>
+              </div>
+            ))}
           </div>
-          <button className="btn btn-outline mt-3 w-full border-dashed" onClick={() => setD((p) => ({ ...p, recipients: [...p.recipients, { name: '', address: '', checked: true }] }))}>
-            <Plus size={15} /> 添加收件人
-          </button>
+          <button className="btn btn-outline mt-3 w-full border-dashed" onClick={() => setPicking(true)}><Plus size={15} /> 从联系人里选</button>
+          <ContactPicker open={picking} onOpenChange={setPicking} title="快速发送给谁" value={d.recipients.map((r) => r.address)}
+            onDone={(list) => setD((p) => ({ ...p, recipients: mergeRecipients(p.recipients, list, nameOf) }))} />
         </Tabs.Content>
 
         <Tabs.Content value="template" className="space-y-4 outline-none">

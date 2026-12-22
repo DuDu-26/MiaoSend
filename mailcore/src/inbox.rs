@@ -46,6 +46,9 @@ pub struct MailMeta {
     pub from_name: String,
     pub from_addr: String,
     pub to: Vec<String>,
+    /// 已发送：收件人和抄送的名字、地址，给联系人用（收件箱的不存，免得列表变大）
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub rcpt: Vec<Person>,
     /// RFC 3339，本地时区
     pub date: String,
     pub ts: i64,
@@ -401,6 +404,19 @@ fn meta_from(uid: u64, raw: &[u8], size: u32, partial: bool, fallback_ts: i64) -
     m
 }
 
+/// 信头里的收件人和抄送（名字 + 地址）
+fn rcpt_of(raw: &[u8]) -> Vec<Person> {
+    let Some(msg) = MessageParser::default().parse(raw) else { return vec![] };
+    people(msg.to()).into_iter().chain(people(msg.cc())).filter(|p| p.address.contains('@')).collect()
+}
+
+/// 旧版本存下的已发送没有收件人地址，从本地邮件里补上
+fn fill_rcpt(root: &Path, items: &mut [MailMeta]) {
+    for m in items.iter_mut().filter(|m| m.rcpt.is_empty() && !m.to.is_empty() && !m.path.is_empty()) {
+        if let Ok(b) = std::fs::read(root.join(&m.path).join("邮件.eml")) { m.rcpt = rcpt_of(&b); }
+    }
+}
+
 fn apply_flags(m: &mut MailMeta, flags: &[imap::types::Flag]) {
     use imap::types::Flag;
     m.seen = flags.iter().any(|f| matches!(f, Flag::Seen));
@@ -549,8 +565,9 @@ fn visible(items: &[MailMeta]) -> Vec<MailMeta> { items.iter().filter(|m| !m.syn
 /// 本地缓存的邮件列表（不联网）
 fn cached_one(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
-    let idx = load_index(&root, folder);
+    let mut idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
+    if ok && folder_key(folder) == "sent" { fill_rcpt(&root, &mut idx.items); }
     SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() }, box_errors: vec![], fresh: vec![], notice: None }
 }
 
@@ -614,6 +631,7 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
             let ts = f.internal_date().map(|d| d.timestamp()).unwrap_or(0);
             let mut m = meta_from(u, h, f.size.unwrap_or(0), true, ts);
             apply_flags(&mut m, f.flags());
+            if folder_key(folder) == "sent" { m.rcpt = rcpt_of(h); }
             if folder_key(folder) != "sent" && crate::todosync::is_sync_subject(&m.subject) {
                 m.sync = true;
                 m.partial = false;
@@ -626,6 +644,7 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     }
     let _ = s.logout();
     idx.items.sort_by(|a, b| b.ts.cmp(&a.ts).then(b.uid.cmp(&a.uid)));
+    if folder_key(folder) == "sent" { fill_rcpt(&root, &mut idx.items); }
     idx.last_sync = chrono::Local::now().to_rfc3339();
     save_index(&root, folder, &idx)?;
     if first_sync || folder_key(folder) == "sent" { added = 0; fresh.clear(); }
@@ -921,8 +940,8 @@ pub struct AttInfo {
     pub ready: bool,
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct Person { pub name: String, pub address: String }
 
 #[derive(Serialize)]
@@ -1348,4 +1367,18 @@ pub fn list_folders(cfg: &Config) -> Result<Vec<(String, String)>, String> {
     drop(names);
     let _ = s.logout();
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rcpt_names_and_addresses() {
+        let raw = "From: a@b.cn\r\nTo: =?utf-8?B?5byg5pWP?= <zm@cncc.cn>, plain@cncc.cn\r\nCc: \"Li, Si\" <ls@cncc.cn>\r\nSubject: x\r\n\r\nhi";
+        let got: Vec<(String, String)> = rcpt_of(raw.as_bytes()).into_iter().map(|p| (p.name, p.address)).collect();
+        assert_eq!(got, [("张敏", "zm@cncc.cn"), ("", "plain@cncc.cn"), ("Li, Si", "ls@cncc.cn")].map(|(a, b)| (a.to_string(), b.to_string())));
+        // 旧索引没有 rcpt 字段也能读
+        assert!(serde_json::from_str::<MailMeta>(r#"{"uid":1,"to":["张敏"]}"#).unwrap().rcpt.is_empty());
+    }
 }

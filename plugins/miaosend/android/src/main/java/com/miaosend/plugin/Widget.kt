@@ -74,8 +74,8 @@ object WidgetData {
         return Math.round((c.timeInMillis - midnight().timeInMillis) / 86400000.0).toInt()
     }
 
-    /** 没做完的按日期排（逾期在最前，没日期的在后），今天做完的放最后 */
-    fun todos(ctx: Context): List<WTodo> {
+    /** 没做完的按日期排（逾期在最前，没日期的在后），今天做完的放最后；keep 是刚打勾的那条，先留在原位 */
+    fun todos(ctx: Context, keep: String? = null): List<WTodo> {
         val dir = dataDir(ctx) ?: return emptyList()
         val ops = ops(ctx)
         val today = midnight().timeInMillis
@@ -89,7 +89,7 @@ object WidgetData {
                 if (it.optLong("at") >= t.optLong("updatedAt", t.optLong("createdAt"))) { done = it.optBoolean("done"); doneAt = it.optLong("at") }
             }
             val title = t.optString("title").trim().ifEmpty { "未命名待办" }
-            if (done) {
+            if (done && id != keep) {
                 if (doneAt >= today) finished.add(doneAt to WTodo(id, title, null, true))
                 continue
             }
@@ -104,7 +104,7 @@ object WidgetData {
                     name = n.optString("title").trim().let { if (it.isEmpty()) title else "$title · $it" }
                 }
             }
-            open.add(WTodo(id, name, day, false))
+            open.add(WTodo(id, name, day, done))
         }
         return open.sortedBy { it.day ?: Int.MAX_VALUE } + finished.sortedByDescending { it.first }.map { it.second }
     }
@@ -154,11 +154,11 @@ object Widgets {
 
     /** 重画桌面上所有小组件。要读文件，别在主线程调 */
     @Synchronized
-    fun refresh(ctx: Context) {
+    fun refresh(ctx: Context, keep: String? = null) {
         try {
             val am = AppWidgetManager.getInstance(ctx) ?: return
             if (!any(ctx)) return
-            val s = Snapshot(ctx)
+            val s = Snapshot(ctx, keep)
             for (id in ids(ctx, MainWidget::class.java)) am.updateAppWidget(id, main(ctx, s, height(am, id, 200)))
             for (id in ids(ctx, SmallWidget::class.java)) am.updateAppWidget(id, small(ctx, s, height(am, id, 170)))
             atMidnight(ctx)
@@ -187,10 +187,9 @@ object Widgets {
         am.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0).takeIf { it > 0 } ?: def
 
     // ---------------- 内容和颜色 ----------------
-    class Snapshot(ctx: Context) {
+    class Snapshot(ctx: Context, keep: String?) {
         private val cfg = WidgetData.config(ctx)
-        val todos = WidgetData.todos(ctx)
-        val left = todos.count { !it.done }
+        val todos = WidgetData.todos(ctx, keep)
         val mails = WidgetData.unread(ctx, cfg) ?: emptyList()
         val scale = maxOf(1f, ctx.resources.configuration.fontScale)
         val accent = accentOf(cfg.optString("themeColor"))
@@ -301,7 +300,7 @@ object Widgets {
 
         // 高度怎么分：待办优先，够高才在下面放未读邮件；待办少时多放几封
         val row = 38 * s.scale
-        val mail = 46 * s.scale
+        val mail = 50 * s.scale
         val room = h - 72f
         val n = if (s.mails.isEmpty() || h < 200) 0 else {
             val base = if (h < 300) 1 else if (h < 400) 2 else 3
@@ -387,8 +386,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
         Thread {
             try {
                 if (intent.action == CHECK && id != null) WidgetData.setOp(app, id, intent.getBooleanExtra("done", true))
-                Widgets.refresh(app)
-                if (id != null) Widgets.onChecked?.invoke()
+                Widgets.refresh(app, id)
+                if (id != null) {
+                    // 划掉后先停一会儿，点错了能马上点回来，然后再排到最后
+                    Thread.sleep(3000)
+                    Widgets.refresh(app)
+                    Widgets.onChecked?.invoke()
+                }
             } finally { pending.finish() }
         }.start()
     }
