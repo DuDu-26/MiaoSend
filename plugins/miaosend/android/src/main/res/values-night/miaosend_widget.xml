@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mw_panel">#FF1A1B23</color>
+    <color name="mw_text">#FFECEEF3</color>
+    <color name="mw_muted">#FF9BA0B0</color>
+    <color name="mw_ring">#FF5B6070</color>
+    <color name="mw_line">#1FFFFFFF</color>
+</resources>

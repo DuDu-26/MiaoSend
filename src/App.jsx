@@ -6,7 +6,7 @@ import {
   Inbox, PenSquare, RefreshCw, GripVertical, Download,
 } from 'lucide-react';
 import QuickSend from './components/QuickSend.jsx';
-import { MailList, Reader, Sidebar } from './views/Mail.jsx';
+import { MailList, Reader, readHiddenBoxes, Sidebar } from './views/Mail.jsx';
 import { MiniMonth, TodoEditor, TodoPanel } from './views/Plan.jsx';
 import TodoPage from './views/TodoPage.jsx';
 import CalendarPage from './views/CalendarPage.jsx';
@@ -14,6 +14,7 @@ import Compose, { emptyDraft } from './views/Compose.jsx';
 import { useTodos } from './todo/useTodos.js';
 import { useTodoSync } from './todo/useTodoSync.js';
 import { useReminderAlarms } from './todo/useReminderAlarms.js';
+import { useWidget } from './todo/useWidget.js';
 import { usePhoneCalendar } from './todo/usePhoneCalendar.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
 import { useInbox } from './inbox/useInbox.js';
@@ -275,7 +276,9 @@ export default function App() {
   const phoneCal = usePhoneCalendar(todos, todoApi.loaded, cfg?.themeColor);
   useReminderAlarms(todos, todoApi.loaded, !!cfg && cfg.notifyTodo !== false && !(phoneCal.supported && phoneCal.settings.enabled));
 
-  // 点了系统通知：打开对应的邮件 / 待办（刚启动时等设置和待办读出来再打开）
+  useWidget(todoApi, inbox.items, cfg, readHiddenBoxes);
+
+  // 点了系统通知或桌面小组件：打开对应的邮件 / 待办（刚启动时等设置和待办读出来再打开）
   const [toOpen, setToOpen] = useState(null);
   useEffect(() => window.api.onNotifyOpen?.(setToOpen), []);
   useEffect(() => {
@@ -286,7 +289,10 @@ export default function App() {
       if (t) setEditing({ ...t, _exists: true });
       return;
     }
+    if (toOpen.kind === 'newTodo') { setView('todo'); setEditing(newTodo()); return; }
     setEditing(null);
+    if (toOpen.kind === 'todos') { setView('todo'); return; }
+    if (toOpen.kind === 'cal') { setPlanDay(null); setView('cal'); return; }
     if (toOpen.kind === 'send') { setView('send'); return; }
     setFolder('inbox');
     setFilter('all');

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import * as Tabs from '@radix-ui/react-tabs';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
-import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
+import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOpen, LayoutList, ListTodo, Loader2, UserRound, Monitor, MonitorUp, Moon, MousePointerClick, Pipette, Plug, Plus, Sun, Trash2, XCircle } from 'lucide-react';
 import { Dialog, Label, Switch } from './ui.jsx';
 import SyncTab from './SyncTab.jsx';
 import PhoneCalendarTab from './PhoneCalendarTab.jsx';
@@ -330,6 +330,19 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
         </Tabs.Content>
 
         <Tabs.Content value="look" className="outline-none">
+          {window.api.widget ? (
+            <div className="mb-5">
+              <Label>桌面小组件</Label>
+              <div className="mt-1 grid grid-cols-2 gap-2.5">
+                {[[false, '待办和邮件', LayoutList], [true, '待办小号', ListTodo]].map(([small, name, Icon]) => (
+                  <button key={name} className="flex items-center gap-2.5 rounded-[12px] border border-[var(--line-strong)] px-3 py-2.5 text-[13px] font-medium active:bg-[var(--panel-2)]"
+                    onClick={async () => { if (!(await window.api.widget.pin(small).catch(() => false))) toast.info('请长按桌面空白处，在小组件里找“妙传”'); }}>
+                    <Icon size={17} className="text-accent" />{name}<Plus size={15} className="muted ml-auto" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <Label>浅色 / 深色</Label>
           <div className="mb-5 mt-1 grid grid-cols-3 gap-2.5">
             {[['system', '跟随系统', Monitor], ['light', '浅色', Sun], ['dark', '深色', Moon]].map(([id, name, Icon]) => {

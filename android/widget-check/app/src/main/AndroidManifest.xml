@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.miaosend.app" /></queries>
+    <application android:label="妙传">
+        <activity android:name="com.miaosend.check.HostActivity" android:exported="true" android:launchMode="singleTask"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:configChanges="uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <receiver android:name="com.miaosend.plugin.MainWidget" android:exported="false" android:label="@string/miaosend_widget_main">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/miaosend_widget_main" />
+        </receiver>
+        <receiver android:name="com.miaosend.plugin.SmallWidget" android:exported="false" android:label="@string/miaosend_widget_small">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/miaosend_widget_small" />
+        </receiver>
+        <receiver android:name="com.miaosend.plugin.WidgetActionReceiver" android:exported="false" />
+    </application>
+</manifest>

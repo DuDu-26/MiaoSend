@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mw_row"
+    android:layout_width="match_parent"
+    android:layout_height="38sp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingEnd="18dp">
+
+    <FrameLayout
+        android:id="@+id/mw_tick"
+        android:layout_width="54dp"
+        android:layout_height="match_parent"
+        android:contentDescription="取消完成">
+
+        <ImageView
+            android:id="@+id/mw_tick_icon"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_gravity="center"
+            android:src="@drawable/mw_done"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/mw_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:singleLine="true"
+        android:textColor="@color/mw_muted"
+        android:textSize="15sp" />
+</LinearLayout>

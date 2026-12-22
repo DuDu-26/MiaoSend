@@ -114,13 +114,13 @@ function MailRow({ m, selected, wide, onClick, folder, todo }) {
 
 // 合并列表里显示哪些文件夹（''＝收件箱），记在本机
 const HIDDEN_BOXES = 'miaosend.hiddenBoxes';
-const readHidden = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_BOXES) || '[]'); } catch { return []; } };
+export const readHiddenBoxes = () => { try { return JSON.parse(localStorage.getItem(HIDDEN_BOXES) || '[]'); } catch { return []; } };
 
 export function MailList({ inbox, filter, selected, onSelect, wide, onExpand, onSettings, todoOf, boxFolders }) {
   const folder = inbox.folder;
   const [q, setQ] = useState('');
   const [unread, setUnread] = useState(false);
-  const [hidden, setHiddenState] = useState(readHidden);
+  const [hidden, setHiddenState] = useState(readHiddenBoxes);
   const [boxMenu, setBoxMenu] = useState(false);
   const setHidden = (v) => { setHiddenState(v); localStorage.setItem(HIDDEN_BOXES, JSON.stringify(v)); };
   const boxes = folder === 'sent' ? [] : mailBoxes(inbox.items, boxFolders || []);

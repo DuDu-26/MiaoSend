@@ -359,7 +359,7 @@ async fn android_call(app: AppHandle, method: String, args: Option<Value>) -> Re
 }
 
 /// 安卓：妙传没开着时，系统每隔一会儿叫醒一次 Kotlin 的 MailCheckJob，由它调到这里收一次信。
-/// 返回要弹的通知（JSON，空字符串 = 没有新邮件或没开通知）。这时没有界面也没有 AppHandle，目录由启动时存下的传进来。
+/// 返回要弹的通知（JSON，空字符串 = 没有新邮件或没开通知）。没开通知时也会收，给桌面小组件用。这时没有界面也没有 AppHandle，目录由启动时存下的传进来。
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_miaosend_plugin_MailCheck_check(mut env: jni::JNIEnv, _class: jni::objects::JClass, data: jni::objects::JString, cache: jni::objects::JString, metered: jni::sys::jboolean) -> jni::sys::jstring {
@@ -377,9 +377,9 @@ fn background_check(data: &str, cache: &str, metered: bool) -> String {
     secret::set_key_dir(dir.clone());
     set_metered(metered);
     let cfg = load_config_from(&dir);
-    if !cfg.inbox_enabled || !cfg.notify_mail || !mailcore::inbox::imap_ready(&cfg) { return String::new(); }
+    if !cfg.inbox_enabled || !mailcore::inbox::imap_ready(&cfg) { return String::new(); }
     match mailcore::inbox::sync(&dir, &cfg, "inbox") {
-        Ok(r) => r.notice.map(|n| serde_json::to_string(&n).unwrap_or_default()).unwrap_or_default(),
+        Ok(r) => r.notice.filter(|_| cfg.notify_mail).map(|n| serde_json::to_string(&n).unwrap_or_default()).unwrap_or_default(),
         Err(_) => String::new(), // 没网或服务器没回应：下次再收
     }
 }

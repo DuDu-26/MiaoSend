@@ -39,6 +39,21 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- 桌面小组件 -->
+        <receiver android:name="com.miaosend.plugin.MainWidget" android:exported="false" android:label="@string/miaosend_widget_main">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/miaosend_widget_main" />
+        </receiver>
+        <receiver android:name="com.miaosend.plugin.SmallWidget" android:exported="false" android:label="@string/miaosend_widget_small">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/miaosend_widget_small" />
+        </receiver>
+        <receiver android:name="com.miaosend.plugin.WidgetActionReceiver" android:exported="false" />
+
         <!-- 附件用别的应用打开 / 分享出去 -->
         <provider
             android:name="com.miaosend.plugin.MiaoSendFileProvider"

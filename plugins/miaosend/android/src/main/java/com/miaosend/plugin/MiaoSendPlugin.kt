@@ -2,7 +2,9 @@ package com.miaosend.plugin
 
 import android.Manifest
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -63,6 +65,7 @@ class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
         this.webView = webView
         Notify.resumed = (activity as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
         handleIntent(activity.intent)
+        Widgets.onChecked = { webView.post { webView.evaluateJavascript("window.__miaosendChecked && window.__miaosendChecked()", null) } }
         // 全面屏：内容画到状态栏和导航栏下面，把这两块的高度告诉界面（--sat / --sab / --kb）
         ViewCompat.setOnApplyWindowInsetsListener(webView) { v, ins ->
             val d = v.resources.displayMetrics.density
@@ -228,6 +231,40 @@ class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
     fun setReminders(invoke: Invoke) {
         Reminders.set(ctx, invoke.getArgs().getJSONArray("items"))
         invoke.resolve()
+    }
+
+    // ---------------- 桌面小组件 ----------------
+    /** 待办、邮件或外观变了：重画小组件 */
+    @Command
+    fun widgetRefresh(invoke: Invoke) {
+        invoke.getArgs().optJSONArray("hiddenBoxes")?.let { WidgetData.setHiddenBoxes(ctx, it) }
+        Widgets.refreshAsync(ctx)
+        invoke.resolve()
+    }
+
+    /** 在小组件上打的勾，界面写进待办后用 widgetOpsDone 销掉 */
+    @Command
+    fun widgetOps(invoke: Invoke) {
+        invoke.resolve(JSObject().put("ops", WidgetData.ops(ctx)))
+    }
+
+    @Command
+    fun widgetOpsDone(invoke: Invoke) {
+        WidgetData.clearOps(ctx, invoke.getArgs().getJSONObject("ops"))
+        Widgets.refreshAsync(ctx)
+        invoke.resolve()
+    }
+
+    /** 请系统把小组件放到桌面（会弹系统确认框）；有的桌面不支持，返回 false */
+    @Command
+    fun widgetPin(invoke: Invoke) {
+        val small = invoke.getArgs().optBoolean("small", false)
+        val am = AppWidgetManager.getInstance(ctx)
+        val ok = try {
+            Build.VERSION.SDK_INT >= 26 && am != null && am.isRequestPinAppWidgetSupported &&
+                am.requestPinAppWidget(ComponentName(ctx, if (small) SmallWidget::class.java else MainWidget::class.java), null, null)
+        } catch (_: Exception) { false }
+        invoke.resolve(JSObject().put("ok", ok))
     }
 
     private fun batteryFree(): Boolean =

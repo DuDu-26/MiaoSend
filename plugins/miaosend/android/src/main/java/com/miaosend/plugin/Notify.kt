@@ -118,7 +118,9 @@ object Reminders {
             }
             if (due.isNotEmpty()) Notify.prefs(ctx).edit().putString("reminders", rest.toString()).apply()
         }
-        for (it in due) Notify.show(ctx, "todo", it.optString("key"), it.optString("title"), it.optString("body"), it.optJSONObject("open"))
+        val ops = WidgetData.ops(ctx)
+        // 已经在桌面小组件上勾掉的不再提醒
+        for (it in due) if (ops.optJSONObject(it.optJSONObject("open")?.optString("id") ?: "")?.optBoolean("done") != true) Notify.show(ctx, "todo", it.optString("key"), it.optString("title"), it.optString("body"), it.optJSONObject("open"))
         schedule(ctx)
     }
 
@@ -139,6 +141,8 @@ object Reminders {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reminders.fireDue(ctx.applicationContext)
+        val pending = goAsync()
+        Widgets.refreshAsync(ctx.applicationContext) { pending?.finish() }
     }
 }
 
@@ -159,8 +163,9 @@ class MailCheckJob : JobService() {
                 Reminders.fireDue(ctx) // 闹钟被省电策略拦下时，在这里补上
                 val p = Notify.prefs(ctx)
                 val data = p.getString("data", "") ?: ""
-                // 界面正开着时由界面自己收
-                if (data.isNotEmpty() && !Notify.resumed && Notify.allowed(ctx)) {
+                // 界面正开着时由界面自己收；要弹通知或者桌面上有小组件时才需要收
+                val wantNotify = Notify.allowed(ctx) && WidgetData.config(ctx).optBoolean("notifyMail", true)
+                if (data.isNotEmpty() && !Notify.resumed && (wantNotify || Widgets.any(ctx))) {
                     val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                     val caps = cm.getNetworkCapabilities(cm.activeNetwork)
                     val wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true || caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
@@ -174,6 +179,7 @@ class MailCheckJob : JobService() {
                 }
             } catch (_: Throwable) {
             }
+            Widgets.refresh(ctx)
             jobFinished(params, false)
         }.start()
         return true

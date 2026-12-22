@@ -21,9 +21,10 @@ export function useTodos({ onOpen, notify = true } = {}) {
     ref.current = next;
     setTodos(next);
     const saved = window.api.storeSet?.('todos', next);
-    saved?.then(() => {
+    return saved?.then(() => {
       if (sync && window.api.todoSyncMark) window.api.todoSyncMark(sync.changed || [], sync.deleted || []).catch(() => {});
-    }).catch((e) => toast.error('保存待办失败', { description: String(e) }));
+      return true;
+    }).catch((e) => { toast.error('保存待办失败', { description: String(e) }); return false; });
   }, []);
   const stamp = (t) => ({ ...t, updatedAt: Date.now() });
 
@@ -71,6 +72,18 @@ export function useTodos({ onOpen, notify = true } = {}) {
     return { count, tombs };
   }, [commit]);
 
+  /** 在安卓桌面小组件上打的勾：{ id: { done, at } }。之后在别处改过的以别处为准。返回存好了没有 */
+  const applyChecks = useCallback(async (ops) => {
+    const changed = [];
+    const next = ref.current.map((t) => {
+      const o = ops[t.id];
+      if (!o || !!t.done === !!o.done || o.at < (t.updatedAt || t.createdAt || 0)) return t;
+      changed.push(t.id);
+      return { ...t, done: o.done, doneAt: o.done ? o.at : null, updatedAt: o.at };
+    });
+    return changed.length ? (await commit(next, { changed })) !== false : true;
+  }, [commit]);
+
   /** 开启同步时，把现有待办全部发给另一端一次 */
   const markAll = useCallback(() => window.api.todoSyncMark?.(ref.current.map((t) => t.id), []), []);
 
@@ -98,5 +111,5 @@ export function useTodos({ onOpen, notify = true } = {}) {
     return () => clearInterval(timer);
   }, [todos === null, commit]);
 
-  return { todos: todos || [], loaded: todos !== null, upsert, remove, toggle, toggleNode, fmtWhen, applyRemote, markAll };
+  return { todos: todos || [], loaded: todos !== null, upsert, remove, toggle, toggleNode, fmtWhen, applyRemote, applyChecks, markAll };
 }

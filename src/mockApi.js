@@ -110,6 +110,7 @@ export function installMockApi() {
         clear: async () => ({ removed: 3 }),
       },
       onSharedText: () => () => {},
+      widget: { refresh: async () => {}, ops: async () => ({}), opsDone: async () => {}, pin: async () => false, onChecked: () => () => {} },
       notifyPermission: async (ask) => ({ granted: ask || params.get('noperm') !== '1', battery: params.get('noperm') !== '1' }),
       openSystemSettings: async () => {},
       setReminders: async (items) => { console.log('setReminders', items); },

@@ -106,6 +106,20 @@ export function installAndroidApi() {
     return () => { delete window.__miaosendOpened; };
   };
 
+  // 桌面小组件：内容由原生那边读本地文件画，这里只通知它重画；在小组件上打的勾由界面取来写进待办
+  api.widget = {
+    refresh: (hiddenBoxes) => native('widgetRefresh', { hiddenBoxes }),
+    ops: async () => (await native('widgetOps'))?.ops || {},
+    opsDone: (ops) => native('widgetOpsDone', { ops }),
+    pin: async (small) => !!(await native('widgetPin', { small }))?.ok,
+    onChecked: (cb) => {
+      const show = () => { if (document.visibilityState === 'visible') cb(); };
+      window.__miaosendChecked = cb;
+      document.addEventListener('visibilitychange', show);
+      return () => { delete window.__miaosendChecked; document.removeEventListener('visibilitychange', show); };
+    },
+  };
+
   // 手机日历：待办写进系统日历，由手机日历负责提醒
   api.phoneCalendar = {
     permission: (request = true) => native('calendarPermission', { request }),

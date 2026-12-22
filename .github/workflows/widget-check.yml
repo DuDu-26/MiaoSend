@@ -1,0 +1,46 @@
+name: Widget check
+
+# 安卓桌面小组件：在模拟器里摆出来截图，截图提交回当前分支的 android/widget-check/shots
+on:
+  push:
+    branches: ['claude/project-thread-cx86vo']
+    paths: ['android/widget-check/**', 'plugins/miaosend/android/**', '.github/workflows/widget-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        api: [29, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.3 }
+      - name: Build
+        run: |
+          mkdir -p android/widget-check/shots/${{ matrix.api }}
+          cd android/widget-check
+          set -o pipefail
+          gradle :app:assembleDebug --console=plain 2>&1 | tee shots/${{ matrix.api }}/build.txt | tail -60
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash android/widget-check/shots.sh android/widget-check/shots/${{ matrix.api }}
+      - name: Commit shots
+        if: always()
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -f android/widget-check/shots; git commit -m "小组件截图 API ${{ matrix.api }} [skip ci]" || exit 0
+          for i in 1 2 3 4 5; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done
