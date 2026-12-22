@@ -1,0 +1,80 @@
+12-22 10:48:32.386   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:33.172   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:33.172   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:33.172   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:33.173   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:33.692   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:33.725   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:33.736   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:33.736   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:33.913  4312  4312 D AndroidRuntime: Shutting down VM
+12-22 10:48:34.940   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:34.940   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:34.976   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:34.976   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:35.752   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:35.752   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:35.752   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:35.752   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:35.754   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:35.755   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:35.756   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:35.756   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:35.891   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.MusicWidgetProvider} won't be persisted.
+12-22 10:48:35.901   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.FreeformMusicWidgetProvider} won't be persisted.
+12-22 10:48:35.902   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:35.902   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.youtube.music/com.google.android.apps.youtube.music.player.widget.gm3.NowPlayingWidgetProvider} won't be persisted.
+12-22 10:48:43.735   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.googlequicksearchbox/com.google.android.googlequicksearchbox.SearchWidgetProvider} won't be persisted.
+12-22 10:48:43.735   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.googlequicksearchbox/com.google.android.apps.gsa.staticplugins.smartspace.widget.SmartspaceWidgetProvider} won't be persisted.
+12-22 10:48:48.303   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.gm/com.google.android.gm.widget.GmailWidgetProvider} won't be persisted.
+12-22 10:48:48.303   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.gm/com.google.android.gm.widget.GoogleMailWidgetProvider} won't be persisted.
+12-22 10:48:48.303   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:48.668   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:50.168   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.googlequicksearchbox/com.google.android.googlequicksearchbox.SearchWidgetProvider} won't be persisted.
+12-22 10:48:50.171   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.googlequicksearchbox/com.google.android.apps.gsa.staticplugins.smartspace.widget.SmartspaceWidgetProvider} won't be persisted.
+12-22 10:48:56.259   522  2899 W system_server: Long monitor contention with owner android.bg (548) at void com.android.server.appwidget.AppWidgetServiceImpl$SaveStateRunnable.run()(AppWidgetServiceImpl.java:4516) waiters=1 in android.content.pm.ParceledListSlice com.android.server.appwidget.AppWidgetServiceImpl.getInstalledProvidersForProfile(int, int, java.lang.String) for 298ms
+12-22 10:48:56.288   522   535 W system_server: Long monitor contention with owner android.bg (548) at void com.android.server.appwidget.AppWidgetServiceImpl$SaveStateRunnable.run()(AppWidgetServiceImpl.java:4516) waiters=0 in boolean com.android.server.appwidget.AppWidgetServiceImpl.bindAppWidgetId(java.lang.String, int, int, android.content.ComponentName, android.os.Bundle) for 340ms
+12-22 10:48:56.293   522   535 I AppWidgetServiceImpl: Bound widget 8 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:48:56.294  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:48:56.420   522  1877 I AppWidgetServiceImpl: Bound widget 9 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:48:56.420  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:48:56.445   522  2168 I AppWidgetServiceImpl: Bound widget 10 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:48:56.445  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:48:59.209   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.settings.intelligence/com.google.android.settings.intelligence.modules.batterywidget.impl.BatteryAppWidgetProvider} won't be persisted.
+12-22 10:48:59.647   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.youtube/com.google.android.apps.youtube.app.widget.YtQuickActionsWidgetProvider} won't be persisted.
+12-22 10:48:59.647   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.youtube/com.google.android.apps.youtube.app.widget.YtSearchWidgetProvider} won't be persisted.
+12-22 10:49:00.171   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.maps/com.google.android.apps.gmm.widget.SearchWidgetProvider} won't be persisted.
+12-22 10:49:00.171   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.apps.maps/com.google.android.apps.gmm.widget.traffic.TrafficWidgetProvider} won't be persisted.
+12-22 10:49:01.393   522  1878 I AppWidgetServiceImpl: Bound widget 11 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:01.394  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:01.447   522  2795 I AppWidgetServiceImpl: Bound widget 12 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:01.447  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:07.381   522   548 D AppWidgetServiceImpl: Provider info from ComponentInfo{com.google.android.gm/com.google.android.gm.widget.GmailWidgetProvider} won't be persisted.
+12-22 10:49:08.313   522  1649 I AppWidgetServiceImpl: Bound widget 13 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:08.314  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:08.513   522  2899 I AppWidgetServiceImpl: Bound widget 14 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:08.513  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:08.535   522  2436 I AppWidgetServiceImpl: Bound widget 15 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:08.537  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:08.586   522  2169 I AppWidgetServiceImpl: Bound widget 16 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:08.587  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:13.209   522  2796 I AppWidgetServiceImpl: Bound widget 17 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:13.209  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:13.240   522   536 I AppWidgetServiceImpl: Bound widget 18 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:13.240  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:19.868   522  1628 I AppWidgetServiceImpl: Bound widget 19 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:19.869  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:19.892   522  1628 I AppWidgetServiceImpl: Bound widget 20 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:19.892  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:24.357   522   535 I AppWidgetServiceImpl: Bound widget 21 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:24.357  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:24.378   522  1651 I AppWidgetServiceImpl: Bound widget 22 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:24.378  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:26.389   522  2795 I AppWidgetServiceImpl: Bound widget 23 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:26.390  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:26.431   522  2899 I AppWidgetServiceImpl: Bound widget 24 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:26.431  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:49:26.454   522  2899 I AppWidgetServiceImpl: Bound widget 25 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.SmallWidget}}
+12-22 10:49:26.454  3354  3354 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:49:31.080   522  2899 I AppWidgetServiceImpl: Bound widget 26 to provider ProviderId{user:0, app:10192, cmp:ComponentInfo{com.miaosend.check/com.miaosend.plugin.MainWidget}}
+12-22 10:49:31.080  3354  3354 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
