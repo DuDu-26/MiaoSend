@@ -1,0 +1,80 @@
+12-22 10:42:38.757  2190  2190 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-22 10:42:38.830  2200  2200 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-22 10:42:42.320  1909  1909 W AppWidgetServiceImpl: Failed to read state: java.io.FileNotFoundException: /data/system/users/0/appwidgets.xml: open failed: ENOENT (No such file or directory)
+12-22 10:42:42.320  1909  1909 V AppWidgetServiceImpl: Upgrading widget database from 0 to 1
+12-22 10:42:43.459  3153  3153 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:42:43.485  3153  3153 I AndroidRuntime: Using default boot image
+12-22 10:42:43.485  3153  3153 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:42:44.330  3153  3153 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-22 10:42:44.480  3153  3153 D AndroidRuntime: Shutting down VM
+12-22 10:42:45.861  3645  3645 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:42:45.871  3645  3645 I AndroidRuntime: Using default boot image
+12-22 10:42:45.871  3645  3645 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:42:46.127  3645  3645 D AndroidRuntime: Calling main entry com.android.commands.appwidget.AppWidget
+12-22 10:42:46.128  3645  3645 D AndroidRuntime: Shutting down VM
+12-22 10:42:47.413  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:42:52.282  3775  3775 I WidgetCheck: open=null
+12-22 10:42:52.295  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:42:52.345  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:42:52.381  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:42:52.387  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:42:52.481  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:42:52.486  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:42:52.497  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:42:52.501  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:42:57.217  4423  4423 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:42:57.226  4423  4423 I AndroidRuntime: Using default boot image
+12-22 10:42:57.226  4423  4423 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:42:57.468  4423  4423 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-22 10:42:58.539  4423  4423 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@3d767; boundsInParent: Rect(0, 0 - 498, 498); boundsInScreen: Rect(26, 1638 - 524, 1280); packageName: com.miaosend.check; className: android.appwidget.AppWidgetHostView; text: null; error: null; maxTextLength: -1; contentDescription: 今日待办; tooltipText: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: true; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_SET_SELECTION - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+12-22 10:42:58.539  4423  4423 I AccessibilityNodeInfoDumper: Skipping invisible child: android.view.accessibility.AccessibilityNodeInfo@41377; boundsInParent: Rect(0, 0 - 485, 367); boundsInScreen: Rect(564, 1638 - 640, 1280); packageName: com.miaosend.check; className: android.appwidget.AppWidgetHostView; text: null; error: null; maxTextLength: -1; contentDescription: 今日待办; tooltipText: null; viewIdResName: null; checkable: false; checked: false; focusable: false; focused: false; selected: false; clickable: false; longClickable: false; contextClickable: false; enabled: true; password: false; scrollable: false; importantForAccessibility: true; visible: false; actions: [AccessibilityAction: ACTION_SELECT - null, AccessibilityAction: ACTION_CLEAR_SELECTION - null, AccessibilityAction: ACTION_ACCESSIBILITY_FOCUS - null, AccessibilityAction: ACTION_NEXT_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY - null, AccessibilityAction: ACTION_SET_SELECTION - null, AccessibilityAction: ACTION_SHOW_ON_SCREEN - null]
+12-22 10:42:58.563  4423  4423 D AndroidRuntime: Shutting down VM
+12-22 10:42:58.894  4730  4730 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:42:58.902  4730  4730 I AndroidRuntime: Using default boot image
+12-22 10:42:58.902  4730  4730 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:42:59.065  4730  4730 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-22 10:42:59.071  4730  4730 D AndroidRuntime: Shutting down VM
+12-22 10:42:59.300  1909  1928 I AppWidgetServiceImpl: Processing of handleUserUnlocked u0 took 1 ms
+12-22 10:43:04.861  3775  3775 I WidgetCheck: open=null
+12-22 10:43:04.873  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:04.897  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:04.919  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:05.006  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:05.020  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:05.024  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:09.228  3775  3775 I WidgetCheck: open=null
+12-22 10:43:09.237  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:09.242  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:09.312  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:09.327  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:15.523  3775  3775 I WidgetCheck: open=null
+12-22 10:43:15.529  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:15.538  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:15.553  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:15.556  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:15.595  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:15.598  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:15.600  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:15.603  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:19.766  3775  3775 I WidgetCheck: open=null
+12-22 10:43:19.772  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:19.774  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:19.855  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:19.873  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:26.158  3775  3775 I WidgetCheck: open=null
+12-22 10:43:26.170  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:26.174  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:26.264  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:26.270  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:30.497  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:30.501  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:32.451  3775  3775 I WidgetCheck: open=null
+12-22 10:43:32.460  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:32.463  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:32.468  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:32.522  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:32.524  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:32.526  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 10:43:36.781  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:36.789  3775  3775 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 10:43:36.792  3775  3775 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
