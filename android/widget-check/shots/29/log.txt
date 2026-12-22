@@ -1,0 +1,54 @@
+12-22 10:59:15.719  4351  4351 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:59:15.735  4351  4351 I AndroidRuntime: Using default boot image
+12-22 10:59:15.735  4351  4351 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:59:16.008  4351  4351 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-22 10:59:17.164  4351  4351 D AndroidRuntime: Shutting down VM
+12-22 10:59:18.426  4480  4480 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-22 10:59:18.427  4480  4480 I AndroidRuntime: Using default boot image
+12-22 10:59:18.427  4480  4480 I AndroidRuntime: Leaving lock profiling enabled
+12-22 10:59:18.929  4480  4480 D AndroidRuntime: Calling main entry com.android.commands.input.Input
+12-22 10:59:18.964  4480  4480 D AndroidRuntime: Shutting down VM
+12-22 10:59:18.979  4480  4530 I AndroidRuntime: NOTE: attach of thread 'Binder:4480_1' failed
+12-22 11:00:03.207  3641  3641 I WidgetCheck: open=null
+12-22 11:00:03.242  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:03.286  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:03.318  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:03.433  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:03.449  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:03.463  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:07.665  3641  3641 I WidgetCheck: open=null
+12-22 11:00:07.703  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:07.727  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:07.797  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:07.814  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:14.068  3641  3641 I WidgetCheck: open=null
+12-22 11:00:14.093  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:14.115  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:14.152  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:14.171  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:14.257  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:14.283  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:14.304  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:14.320  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:18.520  3641  3641 I WidgetCheck: open=null
+12-22 11:00:18.552  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:18.577  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:18.679  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:18.704  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:25.107  3641  3641 I WidgetCheck: open=null
+12-22 11:00:25.141  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:25.163  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:25.250  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:25.277  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:29.795  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:29.814  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:31.742  3641  3641 I WidgetCheck: open=null
+12-22 11:00:31.784  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:31.823  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:31.841  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:31.955  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:31.984  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:32.007  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
+12-22 11:00:36.399  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:36.427  3641  3641 I WidgetCheck: bind com.miaosend.plugin.MainWidget true
+12-22 11:00:36.452  3641  3641 I WidgetCheck: bind com.miaosend.plugin.SmallWidget true
