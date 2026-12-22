@@ -5,6 +5,10 @@ export function formatSize(b = 0) {
   return (b / 1024 ** 3).toFixed(2) + ' GB';
 }
 export const isReady = (c) => !!(c && c.smtpHost && c.fromAddress && c.recipients.some((r) => r.checked));
+/** 发送结果的系统通知。大文件发送时常会切到别的窗口：妙传不在最前面时才发，在最前面时界面里的提示就够了 */
+export function notifySent(cfg, title, body) {
+  if (cfg?.notifySend !== false) window.api.notify({ channel: 'send', title, body, open: { kind: 'send' }, onlyAway: true }).catch(() => {});
+}
 export const recipientLabel = (r) => r.name || r.address;
 export function timeAgo(iso) {
   const d = new Date(iso);

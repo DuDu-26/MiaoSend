@@ -505,6 +505,36 @@ pub struct SyncResult {
     /// 勾选的其它文件夹里收取失败的（“文件夹名：原因”），收件箱照常
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub box_errors: Vec<String>,
+    /// 这次新到、还没读的邮件（发系统通知用）
+    #[serde(skip)]
+    pub fresh: Vec<MailMeta>,
+    /// 新邮件通知的文字，没有要通知的就没有
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notice: Option<Notice>,
+}
+
+/// 一条新邮件通知。uid：点通知时打开哪封（多封时是最新的一封，只用来区分）
+#[derive(Clone, Debug, Serialize)]
+pub struct Notice {
+    pub title: String,
+    pub body: String,
+    pub uid: u64,
+    pub count: usize,
+}
+
+/// 一封：标题是发件人，内容是主题；多封：标题是封数，内容每行一封，最多列 4 封
+pub fn notice_of(fresh: &[MailMeta]) -> Option<Notice> {
+    let mut list: Vec<&MailMeta> = fresh.iter().collect();
+    list.sort_by(|a, b| b.ts.cmp(&a.ts).then(b.uid.cmp(&a.uid)));
+    let first = *list.first()?;
+    let who = |m: &MailMeta| if m.from_name.trim().is_empty() { m.from_addr.clone() } else { m.from_name.clone() };
+    let subject = |m: &MailMeta| if m.subject.trim().is_empty() { "（无主题）".to_string() } else { m.subject.clone() };
+    if list.len() == 1 {
+        return Some(Notice { title: who(first), body: subject(first), uid: first.uid, count: 1 });
+    }
+    let mut lines: Vec<String> = list.iter().take(4).map(|m| format!("{}：{}", who(m), subject(m))).collect();
+    if list.len() > 4 { lines.push(format!("还有 {} 封", list.len() - 4)); }
+    Some(Notice { title: format!("{} 封新邮件", list.len()), body: lines.join("\n"), uid: first.uid, count: list.len() })
 }
 
 /// 后台还要补下载的邮件（待办同步邮件不下载）
@@ -521,7 +551,7 @@ fn cached_one(data: &Path, cfg: &Config, folder: &str) -> SyncResult {
     let root = mail_root(data, cfg);
     let idx = load_index(&root, folder);
     let ok = idx.account == account_key(cfg);
-    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() }, box_errors: vec![] }
+    SyncResult { pending: if ok { pending_of(&idx, cfg) } else { 0 }, items: if ok { visible(&idx.items) } else { vec![] }, new_count: 0, last_sync: if ok { idx.last_sync } else { String::new() }, box_errors: vec![], fresh: vec![], notice: None }
 }
 
 /// 同步列表：已有的刷新已读状态，新邮件只下信头（很快），正文由 prefetch 在后台补
@@ -536,6 +566,8 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     let mailbox = mailbox_for(&mut s, &mut idx, folder)?;
     let mb = s.select(&mailbox).map_err(|e| format!("打开文件夹失败：{}", e))?;
     let validity = mb.uid_validity.unwrap_or(0);
+    // 第一次收这个文件夹（或服务器重新编了号）：全部邮件都是“新”的，不提示
+    let first_sync = idx.last_sync.is_empty() || idx.uid_validity != validity;
     if idx.uid_validity != validity {
         idx.items.clear();
         idx.uid_validity = validity;
@@ -574,6 +606,7 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     let mut new: Vec<u64> = on_server.iter().copied().filter(|u| !known.contains(u)).collect();
     new.reverse(); // 新的先下
     let mut added = 0usize;
+    let mut fresh: Vec<MailMeta> = vec![];
     for chunk in new.chunks(100) {
         let fs = s.uid_fetch(uid_set(chunk), "(UID FLAGS RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER])").map_err(|e| format!("读取邮件失败：{}", e))?;
         for f in fs.iter() {
@@ -586,6 +619,7 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
                 m.partial = false;
             } else {
                 added += 1;
+                if !m.seen { fresh.push(m.clone()); }
             }
             idx.items.push(m);
         }
@@ -594,8 +628,9 @@ fn sync_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     idx.items.sort_by(|a, b| b.ts.cmp(&a.ts).then(b.uid.cmp(&a.uid)));
     idx.last_sync = chrono::Local::now().to_rfc3339();
     save_index(&root, folder, &idx)?;
-    let new_count = if known.is_empty() || folder_key(folder) == "sent" { 0 } else { added };
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count, last_sync: idx.last_sync, box_errors: vec![] })
+    if first_sync || folder_key(folder) == "sent" { added = 0; fresh.clear(); }
+    let new_count = added;
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count, last_sync: idx.last_sync, box_errors: vec![], fresh, notice: None })
 }
 
 /// 后台补下载正文（从新到旧，每次一小批）
@@ -642,7 +677,7 @@ fn prefetch_one(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, S
         for m in idx.items.iter_mut().filter(|m| todo.iter().any(|t| t.0 == m.uid) && !got.contains(&m.uid)) { m.size = AUTO_FETCH_MAX + 1; m.cleaned = true; }
         save_index(&root, folder, &idx)?;
     }
-    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync, box_errors: vec![] })
+    Ok(SyncResult { pending: pending_of(&idx, cfg), items: visible(&idx.items), new_count: 0, last_sync: idx.last_sync, box_errors: vec![], fresh: vec![], notice: None })
 }
 
 /// 收件箱的列表里并进设置里勾选的其它文件夹
@@ -672,14 +707,18 @@ pub fn sync(data: &Path, cfg: &Config, folder: &str) -> Result<SyncResult, Strin
     let mut r = sync_one(data, cfg, folder)?;
     if folder == "inbox" {
         let mut errs = vec![];
-        for b in extra_boxes(cfg) {
+        for (i, b) in extra_boxes(cfg).iter().enumerate() {
             match sync_one(data, cfg, &format!("box:{}", b)) {
-                Ok(x) => r.new_count += x.new_count,
-                Err(e) => errs.push(format!("{}：{}", decode_mutf7(&b), e)),
+                Ok(x) => {
+                    r.new_count += x.new_count;
+                    r.fresh.extend(x.fresh.into_iter().map(|mut m| { m.uid = box_id(i + 1, m.uid); m }));
+                }
+                Err(e) => errs.push(format!("{}：{}", decode_mutf7(b), e)),
             }
         }
         let mut m = merge_boxes(data, cfg, folder, r);
         m.box_errors = errs;
+        m.notice = notice_of(&m.fresh);
         return Ok(m);
     }
     Ok(merge_boxes(data, cfg, folder, r))

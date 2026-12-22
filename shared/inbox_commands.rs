@@ -225,6 +225,29 @@ fn store_set(app: AppHandle, name: String, value: Value) -> Result<(), String> {
 #[tauri::command]
 fn show_window(app: AppHandle) { show_main(&app); }
 
+// ---------------- 系统通知 ----------------
+/// 发一条系统通知。only_away：窗口正在最前面时不发（返回 false，由界面自己提示）。
+/// open：点通知后打开什么，如 {"kind":"mail","uid":1}
+#[tauri::command]
+async fn notify(app: AppHandle, title: String, body: String, open: Option<Value>, only_away: Option<bool>) -> Result<bool, String> {
+    if only_away.unwrap_or(false) && window_active(&app) { return Ok(false); }
+    #[cfg(not(target_os = "android"))]
+    {
+        // 放到普通线程里发：通知服务没反应时不卡住界面
+        let r = tauri::async_runtime::spawn_blocking(move || notify::show(&app, &title, &body, open.unwrap_or(Value::Null))).await;
+        return r.unwrap_or_else(|e| Err(e.to_string())).map(|_| true);
+    }
+    #[allow(unreachable_code)]
+    { let _ = (title, body, open); Ok(false) }
+}
+
+/// 点了通知：叫出窗口，告诉界面打开哪一条
+#[cfg(not(target_os = "android"))]
+fn notify_clicked(app: &AppHandle, open: &Value) {
+    show_main(app);
+    if !open.is_null() { emit_open(app, open); }
+}
+
 // ---------------- 内外网待办同步 ----------------
 #[tauri::command]
 fn todo_sync_mark(app: AppHandle, changed: Vec<String>, deleted: Vec<String>) -> Result<(), String> {

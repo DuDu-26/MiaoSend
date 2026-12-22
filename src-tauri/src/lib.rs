@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod notify;
 mod secret;
 
 use mailcore::{Config, FileInfo, Recipient};
@@ -44,8 +46,10 @@ fn migrate_old_config(new_dir: &std::path::Path) {
     }
 }
 
-fn load_config(app: &AppHandle) -> Config {
-    let path = data_dir(app).join("config.json");
+fn load_config(app: &AppHandle) -> Config { load_config_from(&data_dir(app)) }
+
+fn load_config_from(dir: &std::path::Path) -> Config {
+    let path = dir.join("config.json");
     let raw: Value = std::fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
     let mut cfg: Config = serde_json::from_value(raw.clone()).unwrap_or_default();
     cfg.password = raw.get("passwordEnc").and_then(|v| v.as_str()).map(secret::decrypt).unwrap_or_default();
@@ -240,6 +244,19 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// 窗口正开着并且在最前面（这时界面里提示就够了，不用再发系统通知）
+fn window_active(app: &AppHandle) -> bool {
+    #[cfg(desktop)]
+    return app.get_webview_window("main").map_or(false, |w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && w.is_focused().unwrap_or(false));
+    #[allow(unreachable_code)]
+    { let _ = app; false }
+}
+
+#[cfg(desktop)]
+fn emit_open(app: &AppHandle, open: &Value) {
+    let _ = app.emit("notify:open", open.clone());
+}
+
 #[tauri::command]
 fn hide_to_tray(app: AppHandle) {
     #[cfg(desktop)]
@@ -341,6 +358,32 @@ async fn android_call(app: AppHandle, method: String, args: Option<Value>) -> Re
     { let _ = (app, method, args); Err("只在安卓上可用".into()) }
 }
 
+/// 安卓：妙传没开着时，系统每隔一会儿叫醒一次 Kotlin 的 MailCheckJob，由它调到这里收一次信。
+/// 返回要弹的通知（JSON，空字符串 = 没有新邮件或没开通知）。这时没有界面也没有 AppHandle，目录由启动时存下的传进来。
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_miaosend_plugin_MailCheck_check(mut env: jni::JNIEnv, _class: jni::objects::JClass, data: jni::objects::JString, cache: jni::objects::JString, metered: jni::sys::jboolean) -> jni::sys::jstring {
+    let data: String = env.get_string(&data).map(|s| s.into()).unwrap_or_default();
+    let cache: String = env.get_string(&cache).map(|s| s.into()).unwrap_or_default();
+    let out = std::panic::catch_unwind(|| background_check(&data, &cache, metered != 0)).unwrap_or_default();
+    env.new_string(out).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+#[cfg(target_os = "android")]
+fn background_check(data: &str, cache: &str, metered: bool) -> String {
+    if data.is_empty() { return String::new(); }
+    std::env::set_var("TMPDIR", cache);
+    let dir = PathBuf::from(data);
+    secret::set_key_dir(dir.clone());
+    set_metered(metered);
+    let cfg = load_config_from(&dir);
+    if !cfg.inbox_enabled || !cfg.notify_mail || !mailcore::inbox::imap_ready(&cfg) { return String::new(); }
+    match mailcore::inbox::sync(&dir, &cfg, "inbox") {
+        Ok(r) => r.notice.map(|n| serde_json::to_string(&n).unwrap_or_default()).unwrap_or_default(),
+        Err(_) => String::new(), // 没网或服务器没回应：下次再收
+    }
+}
+
 /// 安卓：用流量时“仅 Wi-Fi 下自动下载附件”生效
 #[tauri::command]
 fn set_metered(metered: bool) {
@@ -388,7 +431,6 @@ pub fn run() {
     let start_hidden = args.iter().any(|a| a == "--hidden");
     builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_notification::init())
         .manage(pending)
         .setup(move |app| {
             #[cfg(target_os = "android")]
@@ -396,9 +438,18 @@ pub fn run() {
                 // 安卓没有公共临时目录：出错记录放应用缓存；密码密钥放应用私有目录
                 if let Ok(c) = app.path().app_cache_dir() { let _ = std::fs::create_dir_all(&c); std::env::set_var("TMPDIR", c); }
                 secret::set_key_dir(data_dir(app.handle()));
+                // 把目录告诉原生那边，后台收信时要用（原生调用会等主线程，不能直接在这里等）
+                let (h, data, cache) = (app.handle().clone(), data_dir(app.handle()), app.path().app_cache_dir().unwrap_or_default());
+                std::thread::spawn(move || {
+                    if let Some(n) = h.try_state::<tauri_plugin_miaosend::Native<tauri::Wry>>() {
+                        let _ = n.call("backgroundInit", json!({ "data": data, "cache": cache }));
+                    }
+                });
             }
             #[cfg(desktop)]
             setup_tray(app)?;
+            #[cfg(windows)]
+            notify::register(app.handle());
             // 开机自启时只待在托盘，不弹窗口
             if !start_hidden {
                 show_main(app.handle());
@@ -425,7 +476,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_folders, inbox_move, write_export, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
             last_crash, todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
-            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history,
+            app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir, clear_history, notify,
             hide_to_tray, get_autostart, set_autostart, quit, android_call, set_metered
         ])
         .run(tauri::generate_context!())

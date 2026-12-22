@@ -1,6 +1,7 @@
 //! 妙传 · 麒麟 / Linux 版（Tauri 1）。命令名和事件名与 Windows 版（../src-tauri）保持一致，界面不用区分。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notify;
 mod secret;
 
 use mailcore::{Config, FileInfo, Recipient};
@@ -348,6 +349,15 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// 窗口正开着并且在最前面（这时界面里提示就够了，不用再发系统通知）
+fn window_active(app: &AppHandle) -> bool {
+    app.get_window("main").map_or(false, |w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) && w.is_focused().unwrap_or(false))
+}
+
+fn emit_open(app: &AppHandle, open: &Value) {
+    let _ = app.emit_all("notify:open", open.clone());
+}
+
 #[tauri::command]
 fn hide_to_tray(app: AppHandle) {
     if let Some(w) = app.get_window("main") {
@@ -467,7 +477,7 @@ fn main() {
             inbox_cached, inbox_sync, inbox_prefetch, inbox_open, inbox_flag, inbox_attachment, inbox_test, inbox_folders, inbox_move, write_export, open_folder, reveal_file, storage_usage, storage_clean, mail_reply, store_get, store_set, show_window,
             last_crash, todo_sync_mark, todo_sync_status, todo_sync_tick, todo_sync_pull, todo_sync_ack,
             app_init, save_config, file_info, render, mail_test, mail_send, create_shortcut, open_data_dir,
-            clear_history, hide_to_tray, get_autostart, set_autostart, quit
+            clear_history, notify, hide_to_tray, get_autostart, set_autostart, quit
         ])
         .run(tauri::generate_context!())
         .expect("启动失败");

@@ -7,7 +7,7 @@ import {
   Mail, Maximize2, Paperclip, ListFilter, Check, PenLine, RefreshCw, Reply, ReplyAll, Search, Send, SendHorizontal, Settings2, Star, Sun, X,
 } from 'lucide-react';
 import { FileBadge } from '../components/ui.jsx';
-import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
+import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, notifySent, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
 import { shortDate } from '../todo/todos.js';
 
 const whoLabel = (m, folder) => (folder === 'sent' ? '发给 ' + ((m.to || []).join('、') || '（无收件人）') : senderLabel(m));
@@ -416,8 +416,8 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
       text: text.trim(),
     });
     setSending(false);
-    if (res.ok) { toast.success(mode === 'forward' ? '已转发' : '已回复', { description: '发给 ' + addrs.join('、') }); onSent(res.history); }
-    else toast.error('发送失败', { description: res.error, duration: 10000 });
+    if (res.ok) { toast.success(mode === 'forward' ? '已转发' : '已回复', { description: '发给 ' + addrs.join('、') }); notifySent(cfg, mode === 'forward' ? '已转发' : '已回复', '发给 ' + addrs.join('、')); onSent(res.history); }
+    else { toast.error('发送失败', { description: res.error, duration: 10000 }); notifySent(cfg, '发送失败', res.error); }
   }
 
   return (

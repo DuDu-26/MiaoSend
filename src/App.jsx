@@ -13,6 +13,7 @@ import CalendarPage from './views/CalendarPage.jsx';
 import Compose, { emptyDraft } from './views/Compose.jsx';
 import { useTodos } from './todo/useTodos.js';
 import { useTodoSync } from './todo/useTodoSync.js';
+import { useReminderAlarms } from './todo/useReminderAlarms.js';
 import { usePhoneCalendar } from './todo/usePhoneCalendar.js';
 import { cleanSubject, guessDdl, newTodo } from './todo/todos.js';
 import { useInbox } from './inbox/useInbox.js';
@@ -22,9 +23,12 @@ import HistoryDialog from './components/HistoryDialog.jsx';
 import CloseAskDialog from './components/CloseAskDialog.jsx';
 import Composer from './components/Composer.jsx';
 import ExportDialog from './components/ExportDialog.jsx';
-import { applyMode, applyTheme, historyTitle, formatSize, isReady, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
+import { applyMode, applyTheme, historyTitle, formatSize, isReady, notifySent, recipientLabel, timeAgo, FILTERS, IS_ANDROID } from './util.js';
 
 const PREVIEW = new URLSearchParams(location.search);
+
+// 手机全面屏：提示要让出状态栏（--sat 是状态栏高度）
+const TOAST_TOP = { top: 'calc(var(--sat, 0px) + 10px)', left: 14, right: 14 };
 
 const spring = { type: 'spring', stiffness: 420, damping: 32 };
 
@@ -112,15 +116,16 @@ export default function App() {
     if (res.ok) {
       setPhase('done');
       const what = [typed.trim() && '文字', list.length && `${list.length} 个文件`].filter(Boolean).join('和');
-      toast.success(`已发送${what}`, {
-        description: '发给 ' + recipients.map(recipientLabel).join('、') + (res.rejected?.length ? `（被拒：${res.rejected.join('，')}）` : ''),
-      });
+      const description = '发给 ' + recipients.map(recipientLabel).join('、') + (res.rejected?.length ? `（被拒：${res.rejected.join('，')}）` : '');
+      toast.success(`已发送${what}`, { description });
+      notifySent(c, `已发送${what}`, description);
       setTimeout(() => setPhase((p) => (p === 'done' ? 'idle' : p)), 1800);
       if (fromMenu && c.closeAfterMenuSend) setTimeout(() => (c.closeAction === 'quit' ? window.api.quit() : window.api.hideToTray()), 1600);
       return true;
     }
     setPhase('idle');
     toast.error('发送失败', { description: res.error, duration: 10000 });
+    notifySent(c, '发送失败', res.error);
     return false;
   }, []);
 
@@ -264,10 +269,37 @@ export default function App() {
 
   const inbox = useInbox(cfg, 'inbox');
   const sent = useInbox(cfg, 'sent', view === 'mail' && folder === 'sent');
-  const todoApi = useTodos({ onOpen: (t) => setEditing({ ...t, _exists: true }) });
+  const todoApi = useTodos({ onOpen: (t) => setEditing({ ...t, _exists: true }), notify: cfg?.notifyTodo !== false });
   const { todos } = todoApi;
   const todoSync = useTodoSync(cfg, todoApi, inbox);
   const phoneCal = usePhoneCalendar(todos, todoApi.loaded, cfg?.themeColor);
+  useReminderAlarms(todos, todoApi.loaded, !!cfg && cfg.notifyTodo !== false && !(phoneCal.supported && phoneCal.settings.enabled));
+
+  // 点了系统通知：打开对应的邮件 / 待办（刚启动时等设置和待办读出来再打开）
+  const [toOpen, setToOpen] = useState(null);
+  useEffect(() => window.api.onNotifyOpen?.(setToOpen), []);
+  useEffect(() => {
+    if (!toOpen || !cfg || !todoApi.loaded) return;
+    setToOpen(null);
+    if (toOpen.kind === 'todo') {
+      const t = todos.find((x) => x.id === toOpen.id);
+      if (t) setEditing({ ...t, _exists: true });
+      return;
+    }
+    setEditing(null);
+    if (toOpen.kind === 'send') { setView('send'); return; }
+    setFolder('inbox');
+    setFilter('all');
+    setSelected(toOpen.kind === 'mail' ? toOpen.uid : null);
+    setView(toOpen.kind === 'mail' ? 'mail' : 'home');
+  }, [toOpen, cfg, todoApi.loaded]);
+
+  // 手机：设置好邮箱后，第一次打开时申请通知权限（只主动问一次，之后在 设置 → 通知 里开）
+  useEffect(() => {
+    if (!window.api.notifyPermission || !isReady(cfg) || localStorage.getItem('miaosend.notifyAsked')) return;
+    localStorage.setItem('miaosend.notifyAsked', '1');
+    window.api.notifyPermission(true).catch(() => {});
+  }, [cfg]);
 
   // 手机返回键：先关弹窗，再回上一页，都没有时交给系统（退到后台）
   const backRef = useRef(null);
@@ -458,7 +490,7 @@ export default function App() {
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} tab={settingsTab} onTabChange={setSettingsTab} cfg={cfg} onSave={saveSettings} todoSync={todoSync} phoneCal={phoneCal} mailRoot={inbox.root} onMailRootChanged={async () => { const r = await window.api.init(); setCfg(r.config); cfgRef.current = r.config; }} />
       <CloseAskDialog open={closeAsk} onOpenChange={setCloseAsk} onChoose={chooseClose} />
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} history={history} onClear={async () => { setHistory(await window.api.clearHistory()); toast.success('发送记录已清除'); }} />
-      <Toaster position="top-center" offset={14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
+      <Toaster position="top-center" offset={IS_ANDROID ? TOAST_TOP : 14} mobileOffset={IS_ANDROID ? TOAST_TOP : 14} closeButton theme="system" toastOptions={{ style: { fontFamily: 'inherit', borderRadius: 14 }, classNames: { success: 'toast-ok', error: 'toast-err' } }} />
     </>
   );
 

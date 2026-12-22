@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { IS_ANDROID } from '../util.js';
 
 const SYNC_EVERY = 5 * 60 * 1000;
+
+/** 有新邮件：妙传窗口不在最前面时发系统通知，否则（或系统通知发不出去）在界面里提示 */
+async function announce({ newCount, notice }, notify) {
+  if (notice && notify) {
+    const open = { kind: notice.count === 1 ? 'mail' : 'inbox', uid: notice.uid };
+    const shown = await window.api.notify({ channel: 'mail', key: `mail:${notice.uid}`, title: notice.title, body: notice.body, open, onlyAway: true }).catch(() => false);
+    if (shown) return;
+  }
+  toast(`收到 ${newCount} 封新邮件`, { description: notice ? (notice.count === 1 ? `${notice.title}：${notice.body}` : notice.body) : undefined, descriptionClassName: 'whitespace-pre-line' });
+}
 
 /**
  * 某个文件夹（inbox / sent）的邮件列表：先显示本地，再联网同步信头，正文在后台一批批补下载。
@@ -34,6 +45,8 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
   }, [folder]);
 
   const boxErr = useRef('');
+  const notifyRef = useRef(true);
+  notifyRef.current = cfg?.notifyMail !== false;
   const sync = useCallback(async (manual = false) => {
     if (busy.current || !window.api.inboxSync) return;
     busy.current = true;
@@ -44,7 +57,7 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
       setLastSync(r.lastSync);
       setPending(r.pending);
       setError('');
-      if (r.newCount > 0) toast(`收到 ${r.newCount} 封新邮件`, { description: r.items.filter((m) => !m.seen).slice(0, 2).map((m) => m.subject).join('、') });
+      if (r.newCount > 0) announce(r, notifyRef.current);
       else if (manual) toast.success('已是最新');
       if (r.pending) fill();
       // 勾选的其它文件夹收取失败：手动收信时、或者原因变了时提示一次
@@ -79,6 +92,19 @@ export function useInbox(cfg, folder = 'inbox', active = true) {
     });
     return () => { alive = false; clearInterval(timer); };
   }, [key, sync, active]);
+
+  // 手机：切回妙传时先显示后台收到的信，再同步一次（后台时界面里的定时器是停的）
+  useEffect(() => {
+    if (!IS_ANDROID || !ready || !active) return;
+    const onShow = async () => {
+      if (document.visibilityState !== 'visible' || busy.current) return;
+      const r = await window.api.inboxCached(folder).catch(() => null);
+      if (r?.items) setItems(r.items);
+      sync();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [ready, active, folder, sync]);
 
   const patch = useCallback((uid, p) => setItems((list) => list.map((m) => (m.uid === uid ? { ...m, ...p } : m))), []);
 

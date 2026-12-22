@@ -25,7 +25,7 @@ export function installMockApi() {
     themeColor: params.get('t') || 'blue',
     appearance: params.get('m') || 'system',
     imapHost: '', imapPort: 993, imapSecurity: 'ssl', inboxDays: 60, inboxEnabled: true, mailDir: '', mailGroup: 'sender', attachMode: 'auto', attachWifiOnly: true,
-    closeAction: 'ask',
+    closeAction: 'ask', notifyMail: true, notifyTodo: true, notifySend: true,
     todoSyncEnabled: params.get('sync') === '1', todoSyncTo: 'me@top.example.com', todoSyncKey: '', todoSyncDelay: 5,
     todoSyncSend: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
     todoSyncRecv: { custom: false, smtpHost: '', smtpPort: 25, security: 'none', imapHost: '', imapPort: 993, imapSecurity: 'ssl', userName: '', password: '', fromAddress: '' },
@@ -88,7 +88,8 @@ export function installMockApi() {
     todoSyncTick: async () => 0,
     todoSyncPull: async () => ({ uids: [], items: [] }),
     todoSyncAck: async () => {},
-    notify: async (t, b) => console.log('notify', t, b),
+    notify: async (n) => { console.log('notify', n); return !n.onlyAway; },
+    onNotifyOpen: (cb) => { window.__notifyOpen = cb; return () => {}; },
     createShortcut: async () => ({ ok: true }),
     openDataDir: async () => {},
     quit: async () => {},
@@ -109,6 +110,9 @@ export function installMockApi() {
         clear: async () => ({ removed: 3 }),
       },
       onSharedText: () => () => {},
+      notifyPermission: async (ask) => ({ granted: ask || params.get('noperm') !== '1', battery: params.get('noperm') !== '1' }),
+      openSystemSettings: async () => {},
+      setReminders: async (items) => { console.log('setReminders', items); },
     } : {}),
   };
 }

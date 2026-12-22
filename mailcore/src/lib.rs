@@ -77,6 +77,10 @@ pub struct Config {
     /// 同步邮件用的发信 / 收信邮箱：默认跟主账号，可以单独设置
     pub todo_sync_send: SyncAccount,
     pub todo_sync_recv: SyncAccount,
+    /// 系统通知：新邮件 / 待办到点 / 发送结果
+    pub notify_mail: bool,
+    pub notify_todo: bool,
+    pub notify_send: bool,
 }
 
 /// 单独设置的同步邮箱（custom = false 时用主账号）。发信只看 smtp_*，收信只看 imap_*
@@ -165,6 +169,9 @@ impl Default for Config {
             todo_sync_delay: 5,
             todo_sync_send: SyncAccount::default(),
             todo_sync_recv: SyncAccount::default(),
+            notify_mail: true,
+            notify_todo: true,
+            notify_send: true,
         }
     }
 }

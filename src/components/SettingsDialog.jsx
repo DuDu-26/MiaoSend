@@ -6,6 +6,7 @@ import { CalendarDays, Check, CheckCircle2, CloudDownload, Eye, EyeOff, FolderOp
 import { Dialog, Label, Switch } from './ui.jsx';
 import SyncTab from './SyncTab.jsx';
 import PhoneCalendarTab from './PhoneCalendarTab.jsx';
+import NotifyTab from './NotifyTab.jsx';
 import { THEMES, applyMode, applyTheme, decodeMutf7, formatSize, isCustomColor, IS_ANDROID } from '../util.js';
 
 const SECURITY = [
@@ -101,6 +102,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
     ['storage', '存储'],
     ['sync', '同步'],
     ...(phoneCal?.supported ? [['phone', '手机日历']] : []),
+    ['notify', '通知'],
     ['look', '外观'],
     ['more', '其他'],
   ];
@@ -118,7 +120,7 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
       </>}
     >
       <Tabs.Root value={tab} onValueChange={onTabChange}>
-        <Tabs.List className={`sticky top-0 z-20 mb-5 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)] ${IS_ANDROID ? 'flex overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button]:px-3.5' : 'grid grid-cols-8'}`}>
+        <Tabs.List className={`sticky top-0 z-20 mb-5 rounded-[12px] bg-[var(--panel-2)] p-1 shadow-[0_-12px_0_0_var(--panel)] ${IS_ANDROID ? 'flex overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button]:px-3.5' : 'grid grid-cols-9'}`}>
           {tabs.map(([id, name]) => (
             <Tabs.Trigger key={id} value={id} className="relative z-10 h-8 rounded-[9px] text-[13px] font-medium transition-colors focus-visible:outline-none data-[state=active]:text-[var(--text)] data-[state=inactive]:text-[var(--muted)]">
               {tab === id && <motion.span layoutId="tab-pill" className="absolute inset-0 -z-10 rounded-[9px] bg-[var(--panel)] shadow-sm" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
@@ -323,6 +325,10 @@ export default function SettingsDialog({ open, onOpenChange, tab, onTabChange, c
             <PhoneCalendarTab phoneCal={phoneCal} open={open} />
           </Tabs.Content>
         ) : null}
+        <Tabs.Content value="notify" className="outline-none">
+          <NotifyTab d={d} set={set} open={open && tab === 'notify'} calendarOn={!!phoneCal?.settings?.enabled && !!phoneCal?.supported} />
+        </Tabs.Content>
+
         <Tabs.Content value="look" className="outline-none">
           <Label>浅色 / 深色</Label>
           <div className="mb-5 mt-1 grid grid-cols-3 gap-2.5">

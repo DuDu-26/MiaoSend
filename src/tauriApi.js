@@ -3,7 +3,6 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save as SAVE } from '@tauri-apps/plugin-dialog';
-import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification';
 
 export function installTauriApi() {
   window.api = {
@@ -49,12 +48,11 @@ export function installTauriApi() {
     todoSyncTick: (force = false) => invoke('todo_sync_tick', { force }),
     todoSyncPull: () => invoke('todo_sync_pull'),
     todoSyncAck: (uids, tombs, count) => invoke('todo_sync_ack', { uids, tombs, count }),
-    notify: async (title, body) => {
-      try {
-        let ok = await isPermissionGranted();
-        if (!ok) ok = (await requestPermission()) === 'granted';
-        if (ok) sendNotification({ title, body });
-      } catch { /* 系统不支持通知时只在窗口里提示 */ }
+    // 系统通知。onlyAway：妙传窗口正在最前面时不发，返回 false；点通知后 onNotifyOpen 收到 open
+    notify: ({ title, body = '', open: target = null, onlyAway = false }) => invoke('notify', { title, body, open: target, onlyAway }),
+    onNotifyOpen: (cb) => {
+      const p = listen('notify:open', (e) => cb(e.payload));
+      return () => { p.then((un) => un()); };
     },
     createShortcut: (place) => invoke('create_shortcut', { place }),
     openDataDir: () => invoke('open_data_dir'),

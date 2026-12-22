@@ -10,8 +10,11 @@ import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
@@ -20,6 +23,7 @@ import androidx.activity.result.ActivityResult
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import app.tauri.PermissionState
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
@@ -40,6 +44,7 @@ class MiaoSendFileProvider : FileProvider()
 @TauriPlugin(
     permissions = [
         Permission(strings = [Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR], alias = "calendar"),
+        Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notify"),
     ]
 )
 class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
@@ -56,6 +61,7 @@ class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: WebView) {
         this.webView = webView
+        Notify.resumed = (activity as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true
         handleIntent(activity.intent)
         // 全面屏：内容画到状态栏和导航栏下面，把这两块的高度告诉界面（--sat / --sab / --kb）
         ViewCompat.setOnApplyWindowInsetsListener(webView) { v, ins ->
@@ -99,6 +105,7 @@ class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
     @Suppress("DEPRECATION")
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        takeOpenExtra(intent)
         val action = intent.action
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
         val uris = mutableListOf<Uri>()
@@ -173,6 +180,88 @@ class MiaoSendPlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
         return out
+    }
+
+    // ---------------- 系统通知 ----------------
+    private var opened: JSONObject? = null
+
+    /** 点通知进来的：记下要打开哪一条，界面准备好后来取 */
+    private fun takeOpenExtra(intent: Intent) {
+        val s = intent.getStringExtra(Notify.EXTRA_OPEN) ?: return
+        intent.removeExtra(Notify.EXTRA_OPEN)
+        // 从“最近任务”重新打开时系统会带上旧的参数，不算点通知
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        opened = try { JSONObject(s) } catch (_: Exception) { null }
+        webView?.post { webView?.evaluateJavascript("window.__miaosendOpened && window.__miaosendOpened()", null) }
+    }
+
+    @Command
+    fun takeOpened(invoke: Invoke) {
+        val r = JSObject()
+        opened?.let { r.put("open", it) }
+        opened = null
+        invoke.resolve(r)
+    }
+
+    override fun onResume() { Notify.resumed = true }
+    override fun onPause() { Notify.resumed = false }
+
+    /** 启动时由外壳调用：记下目录，安排后台收信 */
+    @Command
+    fun backgroundInit(invoke: Invoke) {
+        val a = invoke.getArgs()
+        Notify.prefs(ctx).edit().putString("data", a.getString("data")).putString("cache", a.getString("cache")).apply()
+        MailCheckJob.schedule(ctx)
+        invoke.resolve()
+    }
+
+    @Command
+    fun showNotify(invoke: Invoke) {
+        val a = invoke.getArgs()
+        val shown = if (a.optBoolean("onlyAway", false) && Notify.resumed) false
+        else Notify.show(ctx, a.optString("channel", "send"), a.optString("key"), a.optString("title"), a.optString("body"), a.optJSONObject("open"))
+        invoke.resolve(JSObject().put("shown", shown))
+    }
+
+    /** 以后的待办提醒（全部替换）：[{key,time,title,body,open}] */
+    @Command
+    fun setReminders(invoke: Invoke) {
+        Reminders.set(ctx, invoke.getArgs().getJSONArray("items"))
+        invoke.resolve()
+    }
+
+    private fun batteryFree(): Boolean =
+        (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
+
+    private fun notifyState() = JSObject().put("granted", Notify.allowed(ctx)).put("battery", batteryFree())
+
+    @Command
+    fun notifyPermission(invoke: Invoke) {
+        val ask = invoke.getArgs().optBoolean("request", true)
+        if (ask && !Notify.allowed(ctx) && Build.VERSION.SDK_INT >= 33) requestPermissionForAlias("notify", invoke, "notifyPermResult")
+        else invoke.resolve(notifyState())
+    }
+
+    @PermissionCallback
+    fun notifyPermResult(invoke: Invoke) {
+        invoke.resolve(notifyState())
+    }
+
+    /** 打开系统设置页：what = notify（妙传的通知设置）| battery（允许后台运行） */
+    @Command
+    fun openSettings(invoke: Invoke) {
+        val pkg = Uri.parse("package:" + ctx.packageName)
+        val i = when {
+            invoke.getArgs().optString("what") == "battery" -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+            Build.VERSION.SDK_INT >= 26 -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        }
+        try {
+            activity.startActivity(i)
+        } catch (_: Exception) {
+            try { activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) } catch (_: Exception) {}
+        }
+        invoke.resolve()
     }
 
     // ---------------- 选文件 ----------------

@@ -55,6 +55,14 @@ export function reminders(t) {
   return out.sort((a, b) => a.time - b.time);
 }
 
+/** 这次提醒的编号（同一条只提醒一次）和通知文字 */
+export const reminderKey = (t, r) => `todo:${t.id}:${r.key}`;
+export function reminderText(t, r) {
+  return r.kind === 'node'
+    ? { title: `节点提醒：${r.node.title || '未命名节点'}`, body: `「${t.title}」的节点，${shortDate(r.day)}` }
+    : { title: `待办提醒：${t.title}`, body: t.ddl ? `截止 ${shortDate(t.ddl)}` : '' };
+}
+
 export const fmtWhen = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}月${d.getDate()}日 ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 
 /** 从邮件标题和正文里猜截止日期：找“X月X日（前/截止/之前）”，取最近的未来日期 */

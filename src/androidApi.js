@@ -91,6 +91,21 @@ export function installAndroidApi() {
   native('insets').then((v) => v && window.__miaosendInsets(v.top, v.bottom, v.keyboard, v.side)).catch(() => {});
   window.addEventListener('resize', () => native('insets').catch(() => {}));
 
+  // 系统通知栏。channel：mail | todo | send；key 相同的只弹一次
+  api.notify = async ({ channel = 'send', key = '', title, body = '', open = null, onlyAway = false }) =>
+    !!(await native('showNotify', { channel, key, title, body, open, onlyAway }))?.shown;
+  api.notifyPermission = (request = true) => native('notifyPermission', { request });
+  api.openSystemSettings = (what) => native('openSettings', { what });
+  // 以后的待办提醒交给系统闹钟，妙传没开着也会到点弹
+  api.setReminders = (items) => native('setReminders', { items });
+  // 点通知进来：可能是刚启动，也可能本来就开着（原生那边会叫 __miaosendOpened）
+  api.onNotifyOpen = (cb) => {
+    const take = () => native('takeOpened').then((r) => { if (r?.open) cb(r.open); }).catch(() => {});
+    window.__miaosendOpened = take;
+    take();
+    return () => { delete window.__miaosendOpened; };
+  };
+
   // 手机日历：待办写进系统日历，由手机日历负责提醒
   api.phoneCalendar = {
     permission: (request = true) => native('calendarPermission', { request }),

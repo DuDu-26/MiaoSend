@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { fmtWhen, reminders, shortDate } from './todos.js';
+import { fmtWhen, reminderKey, reminders, reminderText } from './todos.js';
 import { phoneCalendarOn } from './usePhoneCalendar.js';
 
 /** 待办列表（存在数据目录的 todos.json）+ 到点提醒 */
-export function useTodos({ onOpen } = {}) {
+export function useTodos({ onOpen, notify = true } = {}) {
   const [todos, setTodos] = useState(null);
   const ref = useRef([]);
   const openRef = useRef(onOpen);
   openRef.current = onOpen;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
 
   useEffect(() => {
     window.api.storeGet?.('todos').then((v) => { const list = Array.isArray(v) ? v : []; ref.current = list; setTodos(list); });
@@ -83,9 +85,9 @@ export function useTodos({ onOpen } = {}) {
         if (!due.length) return t;
         changed = true;
         const r = due[due.length - 1];
-        const title = r.kind === 'node' ? `节点提醒：${r.node.title || '未命名节点'}` : `待办提醒：${t.title}`;
-        const body = r.kind === 'node' ? `「${t.title}」的节点，${shortDate(r.day)}` : t.ddl ? `截止 ${shortDate(t.ddl)}` : '';
-        if (!phoneCalendarOn()) window.api.notify?.(title, body); // 写进手机日历时由手机日历提醒
+        const { title, body } = reminderText(t, r);
+        // 写进手机日历的由手机日历提醒
+        if (notifyRef.current && !phoneCalendarOn()) window.api.notify?.({ channel: 'todo', key: reminderKey(t, r), title, body, open: { kind: 'todo', id: t.id } })?.catch(() => {});
         toast(title, { description: body, duration: 60000, action: { label: '查看', onClick: () => openRef.current?.(t) } });
         return { ...t, fired: [...(t.fired || []), ...due.map((d) => d.key)] };
       });

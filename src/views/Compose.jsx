@@ -6,7 +6,7 @@ import {
   Paperclip, RemoveFormatting, Save, Send, Star, Trash2, Underline, X, LayoutTemplate,
 } from 'lucide-react';
 import { Dialog, FileBadge, Label } from '../components/ui.jsx';
-import { formatSize } from '../util.js';
+import { formatSize, notifySent } from '../util.js';
 
 const FONTS = [
   ['默认', ''], ['微软雅黑', '"Microsoft YaHei", "微软雅黑", sans-serif'], ['宋体', 'SimSun, "宋体", serif'], ['仿宋', 'FangSong, "仿宋", "仿宋_GB2312", serif'],
@@ -180,8 +180,9 @@ export default function Compose({ draft, setDraft, cfg, contacts, onSent, onPick
     setSending(false);
     if (res.ok) {
       toast.success('邮件已发出', { description: '发给 ' + all.join('、') + (res.sentWarning ? `（${res.sentWarning}）` : '') });
+      notifySent(cfg, '邮件已发出', '发给 ' + all.join('、'));
       onSent(res.history);
-    } else toast.error('发送失败', { description: res.error, duration: 10000 });
+    } else { toast.error('发送失败', { description: res.error, duration: 10000 }); notifySent(cfg, '发送失败', res.error); }
   }
 
   const total = draft.files.reduce((s, f) => s + f.size, 0);

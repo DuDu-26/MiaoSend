@@ -51,13 +51,9 @@ export function installTauri1Api() {
     todoSyncTick: (force = false) => invoke('todo_sync_tick', { force }),
     todoSyncPull: () => invoke('todo_sync_pull'),
     todoSyncAck: (uids, tombs, count) => invoke('todo_sync_ack', { uids, tombs, count }),
-    notify: async (title, body) => {
-      try {
-        let ok = await T.notification.isPermissionGranted();
-        if (!ok) ok = (await T.notification.requestPermission()) === 'granted';
-        if (ok) T.notification.sendNotification({ title, body });
-      } catch { /* 系统不支持通知时只在窗口里提示 */ }
-    },
+    // 系统通知，用法同 tauriApi.js
+    notify: ({ title, body = '', open = null, onlyAway = false }) => invoke('notify', { title, body, open, onlyAway }),
+    onNotifyOpen: (cb) => listen('notify:open', (e) => cb(e.payload)),
     createShortcut: (place) => invoke('create_shortcut', { place }),
     openDataDir: () => invoke('open_data_dir'),
     quit: () => invoke('quit'),
