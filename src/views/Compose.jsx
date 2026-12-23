@@ -9,6 +9,8 @@ import { Dialog, FileBadge, Label } from '../components/ui.jsx';
 import AddrInput from '../components/AddrInput.jsx';
 import { isAddr } from '../contacts/contacts.js';
 import { useContactBook } from '../contacts/useContacts.jsx';
+import { DragLayer } from '../components/Composer.jsx';
+import { isAutoSubject, removeFromDraft } from '../draft.js';
 import { formatSize, notifySent, IS_ANDROID } from '../util.js';
 
 const FONTS = [
@@ -77,9 +79,7 @@ function Menu({ label, items, onPick, width = 120 }) {
 }
 
 // ---------------- 写信页 ----------------
-export function emptyDraft() { return { to: [], cc: [], bcc: [], subject: '', html: '', files: [], showCc: false }; }
-
-export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onClose }) {
+export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onClose, dragging = false }) {
   const { nameOf, touch } = useContactBook();
   const ed = useRef(null);
   const [sending, setSending] = useState(false);
@@ -128,7 +128,7 @@ export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onC
   function applyTemplate(t, silent) {
     if (!silent && ed.current.innerText.trim() && !confirm('套用模板会替换现在写的正文，继续吗？')) return;
     ed.current.innerHTML = t.html;
-    setDraft((d) => ({ ...d, html: t.html, subject: d.subject || t.subject || '' }));
+    setDraft((d) => ({ ...d, html: t.html, subject: (isAutoSubject(d) && t.subject) || d.subject || t.subject || '' }));
     setTplOpen(false);
     if (!silent) toast.success('已套用「' + t.name + '」');
   }
@@ -197,7 +197,8 @@ export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onC
       </div>
   );
   return (
-    <div className="panel flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
+    <div className="panel relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl">
+      <DragLayer dragging={dragging} label="松开添加为附件" hint="拖到窗口任意位置都可以" framed />
       <div className={`flex h-12 shrink-0 items-center gap-2 border-b hairline ${IS_ANDROID ? 'px-2' : 'px-4'}`}>
         {IS_ANDROID ? <button className="btn btn-ghost icon-btn" aria-label="关闭（草稿会保留）" onClick={onClose}><X size={20} /></button> : null}
         <span className="text-[16px] font-semibold">写邮件</span>
@@ -255,7 +256,7 @@ export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onC
           {draft.files.map((f) => (
             <span key={f.path} className="flex h-9 max-w-[240px] items-center gap-2 rounded-lg bg-[var(--panel-2)] pl-1.5 pr-1 text-[12.5px]">
               <FileBadge name={f.name} size={26} /><span className="truncate">{f.name}</span><span className="muted shrink-0">{formatSize(f.size)}</span>
-              <button className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5" onClick={() => set('files', draft.files.filter((x) => x.path !== f.path))}><X size={13} /></button>
+              <button className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5" onClick={() => setDraft((d) => removeFromDraft(d, f.path))}><X size={13} /></button>
             </span>
           ))}
         </div>

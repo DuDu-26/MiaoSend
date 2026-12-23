@@ -3,7 +3,7 @@ name: Android build
 # 安卓测试包：推送安卓开发分支或手动触发时构建 arm64 APK，发到 android-preview 预发布（覆盖上一次）
 on:
   push:
-    branches: ['claude/project-thread-cx86vo']
+    branches: ['claude/project-thread-hhu409']
   workflow_dispatch:
 
 permissions:

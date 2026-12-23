@@ -97,7 +97,7 @@ function StatusLayer({ phase, names }) {
 }
 
 /** 拖着文件经过时的提示层 */
-function DragLayer({ dragging, label }) {
+export function DragLayer({ dragging, label, hint, framed }) {
   return (
     <AnimatePresence>
       {dragging && (
@@ -106,13 +106,15 @@ function DragLayer({ dragging, label }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center rounded-[inherit] bg-[color-mix(in_srgb,var(--panel)_82%,var(--accent))]"
+          className={`pointer-events-none absolute inset-0 ${framed ? 'z-50' : 'z-10'} flex flex-col items-center justify-center rounded-[inherit] bg-[color-mix(in_srgb,var(--panel)_82%,var(--accent))]`}
         >
+          {framed && <div className="absolute inset-3 rounded-xl border-2 border-dashed border-accent" />}
           <motion.div initial={{ y: 6, scale: 0.9 }} animate={{ y: 0, scale: 1 }} transition={spring}
             className="mb-3 flex size-14 items-center justify-center rounded-[16px] bg-accent text-white" style={{ boxShadow: '0 10px 24px -8px var(--accent)' }}>
             <CloudUpload size={28} strokeWidth={1.8} />
           </motion.div>
           <div className="text-[15px] font-semibold text-accent">{label}</div>
+          {hint && <div className="muted mt-1 text-[13px]">{hint}</div>}
         </motion.div>
       )}
     </AnimatePresence>

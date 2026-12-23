@@ -10,7 +10,8 @@ import { MailList, Reader, readHiddenBoxes, Sidebar } from './views/Mail.jsx';
 import { MiniMonth, TodoEditor, TodoPanel } from './views/Plan.jsx';
 import TodoPage from './views/TodoPage.jsx';
 import CalendarPage from './views/CalendarPage.jsx';
-import Compose, { emptyDraft } from './views/Compose.jsx';
+import Compose from './views/Compose.jsx';
+import { addToDraft, emptyDraft } from './draft.js';
 import { useTodos } from './todo/useTodos.js';
 import { useTodoSync } from './todo/useTodoSync.js';
 import { useReminderAlarms } from './todo/useReminderAlarms.js';
@@ -243,7 +244,8 @@ export default function App() {
     // 注意：FileList 不能整个传过 contextBridge（会变成空），必须逐个文件取路径
     const paths = Array.from(e.dataTransfer.files).map((f) => window.api.pathOf(f)).filter(Boolean);
     if (!paths.length) return;
-    addFiles(await window.api.fileInfo(paths));
+    const list = await window.api.fileInfo(paths);
+    if (viewRef.current === 'compose') addAttachments(list); else addFiles(list);
   };
   const sendNow = async () => {
     if (phaseRef.current === 'sending') return;
@@ -253,7 +255,7 @@ export default function App() {
   function addAttachments(list) {
     const valid = list.filter((f) => !f.isDir);
     if (valid.length < list.length) toast.info('文件夹不能直接当附件，请先压缩成 zip');
-    setDraft((d) => ({ ...d, files: [...d.files, ...valid.filter((f) => !d.files.some((x) => x.path === f.path))] }));
+    if (valid.length) setDraft((d) => addToDraft(d, valid));
   }
   const pick = async () => { if (phase !== 'sending') addFiles(await window.api.pickFiles()); };
 
@@ -362,7 +364,7 @@ export default function App() {
       onPick={pick}
       onSend={sendNow}
       onExpand={() => setView('send')}
-      dragging={dragging}
+      dragging={dragging && view !== 'compose'}
       dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
       sending={sending}
       sendingNames={sendingNames}
@@ -583,7 +585,7 @@ export default function App() {
           )}
           {view === 'contacts' && contactsPage(false)}
           {view === 'compose' && (
-            <Compose draft={draft} setDraft={setDraft} cfg={cfg}
+            <Compose draft={draft} setDraft={setDraft} cfg={cfg} dragging={dragging}
               onPickFiles={async () => addAttachments(await window.api.pickFiles())}
               onClose={() => setView('home')}
               onSent={(h) => { if (h) setHistory(h); setDraft(emptyDraft()); setView('home'); if (cfg.inboxEnabled) setTimeout(() => sent.sync(), 1500); }} />
