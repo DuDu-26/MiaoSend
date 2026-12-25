@@ -9,6 +9,9 @@ import {
 import { Avatar, FileBadge } from '../components/ui.jsx';
 import HtmlBody from '../components/HtmlBody.jsx';
 import AddrInput from '../components/AddrInput.jsx';
+import AttachChips from '../components/AttachChips.jsx';
+import { DragLayer } from '../components/Composer.jsx';
+import { mergeAttachments } from '../draft.js';
 import { isAddr } from '../contacts/contacts.js';
 import { useContactBook } from '../contacts/useContacts.jsx';
 import { avatarColor, dayGroup, FILTERS, filterMails, filterName, mailBoxes, formatSize, fullTime, mailTime, notifySent, senderLabel, timeAgo, IS_ANDROID } from '../util.js';
@@ -210,7 +213,7 @@ function TextBody({ text }) {
   return <div className="select-text whitespace-pre-wrap break-words text-[14px] leading-[1.85]">{text.trim() || '（没有正文）'}</div>;
 }
 
-export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
+export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact, onReplyDrop, dragging }) {
   const folder = inbox.folder;
   const [detail, setDetail] = useState(null);
   const [err, setErr] = useState('');
@@ -304,7 +307,7 @@ export function Reader({ uid, inbox, cfg, onSent, onTodo, todo, compact }) {
       </div>
       <AnimatePresence>
         {compose && detail ? (
-          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} onClose={() => setCompose(null)}
+          <ReplyBox key={compose + uid} folder={folder} mode={compose} detail={detail} cfg={cfg} onReplyDrop={onReplyDrop} dragging={dragging} onClose={() => setCompose(null)}
             onSent={(h) => { setCompose(null); if (compose !== 'forward') inbox.patch(uid, { answered: true }); onSent?.(h); }} />
         ) : null}
       </AnimatePresence>
@@ -348,7 +351,7 @@ function quote(detail) {
   return head + (detail.text || '').trim();
 }
 
-function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
+function ReplyBox({ mode, detail, cfg, onClose, onSent, folder, onReplyDrop, dragging }) {
   const { nameOf, touch } = useContactBook();
   const m = detail.meta;
   const me = (cfg.fromAddress || cfg.userName || '').toLowerCase();
@@ -363,6 +366,17 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [withAtt, setWithAtt] = useState(true);
+  const [added, setAdded] = useState([]); // 自己加的附件
+  const sendingRef = useRef(false);
+  sendingRef.current = sending;
+  const addFiles = (list) => {
+    if (sendingRef.current) { toast.info('正在发送中，这个文件没有加上'); return; }
+    const valid = list.filter((f) => !f.isDir);
+    if (valid.length < list.length) toast.info('文件夹不能直接当附件，请先压缩成 zip');
+    setAdded((p) => mergeAttachments(p, valid));
+  };
+  // 回信框开着时，拖进窗口的文件都交给它（否则会被当成快速发送发到预设邮箱）
+  useLayoutEffect(() => onReplyDrop?.(addFiles), []);
   const area = useRef(null);
   useLayoutEffect(() => { (mode === 'forward' ? document.getElementById('fw-to') : area.current)?.focus(); }, []);
   const prefix = mode === 'forward' ? '转发：' : '回复：';
@@ -373,14 +387,14 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
     const bad = addrs.filter((a) => !isAddr(a));
     if (!addrs.length) { toast.warning('请填写收件人'); return; }
     if (bad.length) { toast.error('邮箱地址格式不对', { description: bad.join('、') }); return; }
-    if (mode !== 'forward' && !text.trim()) { toast.warning('写点回复内容吧'); return; }
+    if (mode !== 'forward' && !text.trim() && !added.length) { toast.warning('写点回复内容吧'); return; }
     setSending(true);
-    let files = [];
+    let files = added;
     try {
       if (mode === 'forward' && withAtt && detail.attachments.length) {
         const paths = [];
         for (const a of detail.attachments) paths.push(await window.api.inboxAttachment(m.uid, a.idx, null, false, folder));
-        files = await window.api.fileInfo(paths);
+        files = mergeAttachments(await window.api.fileInfo(paths), added);
       }
     } catch (e) { setSending(false); toast.error('准备附件失败', { description: String(e) }); return; }
     const res = await window.api.reply({
@@ -401,6 +415,7 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
   return (
     <motion.div initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 24, opacity: 0 }} transition={{ type: 'spring', stiffness: 420, damping: 34 }}
       className="absolute inset-x-3 bottom-3 rounded-2xl border hairline bg-[var(--panel)] p-3.5 shadow-2xl">
+      <DragLayer dragging={dragging} label={`松开添加到${mode === 'forward' ? '转发' : '回信'}`} hint="拖到窗口任意位置都可以" framed />
       <div className="flex items-center gap-2">
         <span className="shrink-0 text-[13px] font-semibold">{mode === 'forward' ? '转发' : mode === 'all' ? '回复全部' : '回复'}</span>
         <AddrInput id="fw-to" up className="min-w-0 flex-1 rounded-[10px] bg-[var(--panel-2)] px-2.5" value={to} onChange={setTo} />
@@ -409,13 +424,15 @@ function ReplyBox({ mode, detail, cfg, onClose, onSent, folder }) {
       <div className="muted mt-2 truncate px-1 text-[12.5px]">主题：{subject}</div>
       <textarea ref={area} className="field mt-2 h-[110px] resize-none text-[14px]" value={text} onChange={(e) => setText(e.target.value)}
         placeholder={mode === 'forward' ? '附言（可不写）' : '写回复…'} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); }} />
+      {added.length ? <AttachChips className="mt-2.5" files={added} onRemove={(path) => setAdded((p) => p.filter((f) => f.path !== path))} /> : null}
       <div className="mt-2.5 flex items-center gap-2">
+        <button className="btn btn-outline h-9 shrink-0 px-3 text-[13px]" disabled={sending} onClick={async () => addFiles(await window.api.pickFiles())}><Paperclip size={15} />附件</button>
         {mode === 'forward' && detail.attachments.length ? (
           <label className="flex cursor-pointer items-center gap-2 text-[13px]">
             <input type="checkbox" checked={withAtt} onChange={(e) => setWithAtt(e.target.checked)} className="accent-[var(--accent)]" />
             带上原附件（{detail.attachments.length} 个）
           </label>
-        ) : <span className="muted text-[12px]">原邮件会附在下面 · Ctrl+Enter 发送</span>}
+        ) : <span className="muted min-w-0 truncate text-[12px]">原邮件会附在下面 · Ctrl+Enter 发送</span>}
         <span className="flex-1" />
         <button className="btn btn-primary h-9 min-w-[96px]" disabled={sending} onClick={send}>
           {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}{sending ? '发送中' : '发送'}

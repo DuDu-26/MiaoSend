@@ -5,7 +5,8 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, IndentIncrease, Italic, List, ListOrdered, Loader2,
   Paperclip, RemoveFormatting, Save, Send, Star, Trash2, Underline, X, LayoutTemplate,
 } from 'lucide-react';
-import { Dialog, FileBadge, Label } from '../components/ui.jsx';
+import { Dialog, Label } from '../components/ui.jsx';
+import AttachChips from '../components/AttachChips.jsx';
 import AddrInput from '../components/AddrInput.jsx';
 import { isAddr } from '../contacts/contacts.js';
 import { useContactBook } from '../contacts/useContacts.jsx';
@@ -252,14 +253,7 @@ export default function Compose({ draft, setDraft, cfg, onSent, onPickFiles, onC
           className="compose-editor min-h-full select-text px-4 py-4 sm:px-6 text-[14px] leading-[1.6] outline-none" />
       </div>
       {draft.files.length ? (
-        <div className="flex max-h-[96px] shrink-0 flex-wrap gap-2 overflow-y-auto border-t hairline px-4 py-2.5">
-          {draft.files.map((f) => (
-            <span key={f.path} className="flex h-9 max-w-[240px] items-center gap-2 rounded-lg bg-[var(--panel-2)] pl-1.5 pr-1 text-[12.5px]">
-              <FileBadge name={f.name} size={26} /><span className="truncate">{f.name}</span><span className="muted shrink-0">{formatSize(f.size)}</span>
-              <button className="flex size-6 shrink-0 items-center justify-center rounded-md hover:bg-black/5" onClick={() => setDraft((d) => removeFromDraft(d, f.path))}><X size={13} /></button>
-            </span>
-          ))}
-        </div>
+        <AttachChips files={draft.files} onRemove={(path) => setDraft((d) => removeFromDraft(d, path))} className="shrink-0 border-t hairline px-4 py-2.5" />
       ) : null}
       {IS_ANDROID ? toolbar : <div className="flex shrink-0 items-center gap-2 border-t hairline px-4 py-3">
         <button className="btn btn-outline h-9" onClick={onPickFiles}><Paperclip size={15} />添加附件</button>

@@ -11,7 +11,7 @@ import { MiniMonth, TodoEditor, TodoPanel } from './views/Plan.jsx';
 import TodoPage from './views/TodoPage.jsx';
 import CalendarPage from './views/CalendarPage.jsx';
 import Compose from './views/Compose.jsx';
-import { addToDraft, emptyDraft } from './draft.js';
+import { addToDraft, dropTarget, emptyDraft } from './draft.js';
 import { useTodos } from './todo/useTodos.js';
 import { useTodoSync } from './todo/useTodoSync.js';
 import { useReminderAlarms } from './todo/useReminderAlarms.js';
@@ -94,6 +94,15 @@ export default function App() {
   const [quickPick, setQuickPick] = useState(false); // 选快速发送的收件人
   const viewRef = useRef(view);
   viewRef.current = view;
+  // 打开着的回信框（读信页里的回复 / 转发）：登记自己的加附件函数，关掉时注销
+  const replyDrop = useRef(null);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const onReplyDrop = useCallback((add) => {
+    replyDrop.current = add;
+    setReplyOpen(true);
+    // 切换回复 / 转发时新框先登记、旧框后注销，只注销自己
+    return () => { if (replyDrop.current === add) { replyDrop.current = null; setReplyOpen(false); } };
+  }, []);
 
   // ---------- 发送 ----------
   // 生成主题和正文：写了文字就用文字当正文；只发文字时主题取第一行
@@ -174,7 +183,7 @@ export default function App() {
       if (r.incoming?.length) setTimeout(() => addFiles(r.incoming, r.launchedWithFiles), 200);
     });
     return window.api.onIncoming((list) => {
-      if (viewRef.current === 'compose') { addAttachments(list); return; }
+      if (attachTo(list, dropTarget(viewRef.current, !!replyDrop.current))) return;
       if (IS_ANDROID) setView('send'); // 手机：从别的应用分享过来，直接到发送页
       addFiles(list, false);
     });
@@ -209,6 +218,21 @@ export default function App() {
     return () => { window.removeEventListener('dragover', prevent); window.removeEventListener('drop', prevent); };
   }, []);
 
+  // 写信页和回信框：文件当附件，返回 true；其他时候返回 false，走快速发送
+  function attachTo(list, target) {
+    if (target === 'compose') addAttachments(list);
+    else if (target === 'reply') replyDrop.current?.(list);
+    return target !== 'quick';
+  }
+  async function dropPaths(paths) {
+    if (!paths.length) return;
+    // 松手那一刻就定下去向，读文件信息期间关掉回信框也不会变成快速发送
+    const target = dropTarget(viewRef.current, !!replyDrop.current);
+    if (target === 'quick' && phaseRef.current === 'sending') { toast.info('正在发送中，请稍候再拖入'); return; }
+    const list = await window.api.fileInfo(paths);
+    if (!attachTo(list, target)) addFiles(list);
+  }
+
   // Tauri：系统级拖放事件（带文件路径）
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
@@ -219,12 +243,7 @@ export default function App() {
       leave: () => setDragging(false),
       drop: async (paths) => {
         setDragging(false);
-        if (phaseRef.current === 'sending') { toast.info('正在发送中，请稍候再拖入'); return; }
-        if (!paths.length) return;
-        const list = await window.api.fileInfo(paths);
-        // 写信页：拖进来的文件当附件
-        if (viewRef.current === 'compose') { addAttachments(list); return; }
-        addFiles(list);
+        dropPaths(paths);
       },
     });
   }, [addFiles]);
@@ -239,13 +258,10 @@ export default function App() {
     e.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
-    if (phase === 'sending') { toast.info('正在发送中，请稍候再拖入'); return; }
     if (!window.api.pathOf) return; // Tauri 下由 onDragDrop 处理
     // 注意：FileList 不能整个传过 contextBridge（会变成空），必须逐个文件取路径
     const paths = Array.from(e.dataTransfer.files).map((f) => window.api.pathOf(f)).filter(Boolean);
-    if (!paths.length) return;
-    const list = await window.api.fileInfo(paths);
-    if (viewRef.current === 'compose') addAttachments(list); else addFiles(list);
+    dropPaths(paths);
   };
   const sendNow = async () => {
     if (phaseRef.current === 'sending') return;
@@ -364,7 +380,7 @@ export default function App() {
       onPick={pick}
       onSend={sendNow}
       onExpand={() => setView('send')}
-      dragging={dragging && view !== 'compose'}
+      dragging={dragging && dropTarget(view, replyOpen) === 'quick'}
       dragLabel={'松开即可' + (cfg.autoSend && ready ? '发送' : '添加')}
       sending={sending}
       sendingNames={sendingNames}
@@ -573,7 +589,7 @@ export default function App() {
               <div className="panel flex w-[360px] shrink-0 flex-col overflow-hidden rounded-2xl pt-1">
                 <MailList inbox={box} filter={filter} selected={selected} onSelect={(m) => setSelected(m.uid)} todoOf={todoOf} boxFolders={cfg.inboxFolders} onSettings={() => openSettings('inbox')} />
               </div>
-              <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)}
+              <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onReplyDrop={onReplyDrop} dragging={dragging} onSent={(h) => h && setHistory(h)}
                 onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
             </>
           )}
@@ -630,7 +646,7 @@ function MobileShell(p) {
           <button className="flex h-10 items-center gap-0.5 rounded-full pl-1.5 pr-3 text-[15px] active:bg-[var(--panel-2)]" onClick={() => setSelected(null)}><ChevronLeft size={22} />{folder === 'sent' ? '已发送' : '收件箱'}</button>
         </header>
         <div className="flex min-h-0 flex-1 flex-col px-2 pb-2">
-          <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onSent={(h) => h && setHistory(h)} compact
+          <Reader key={folder} uid={selected} inbox={box} cfg={cfg} onReplyDrop={onReplyDrop} onSent={(h) => h && setHistory(h)} compact
             onTodo={folder === 'inbox' ? openTodoFromMail : null} todo={folder === 'inbox' ? todoOf(box.items.find((x) => x.uid === selected) || {}) : null} />
         </div>
       </>

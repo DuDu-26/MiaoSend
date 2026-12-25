@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addToDraft, emptyDraft, removeFromDraft, titleOf } from '../src/draft.js';
+import { addToDraft, dropTarget, emptyDraft, removeFromDraft, titleOf } from '../src/draft.js';
 
 const f = (name) => ({ path: '/a/' + name, name, size: 1 });
 
@@ -34,4 +34,11 @@ test('删附件时，自动填的主题跟着变，改过的不动', () => {
   d = removeFromDraft(d, '/a/甲.docx');
   assert.equal(d.subject, '乙');
   assert.equal(removeFromDraft(d, '/a/乙.pdf').subject, '');
+});
+
+test('回信框开着时，拖进来的文件不走快速发送', () => {
+  assert.equal(dropTarget('mail', true), 'reply');
+  assert.equal(dropTarget('mail', false), 'quick');
+  assert.equal(dropTarget('compose', false), 'compose');
+  assert.equal(dropTarget('home', false), 'quick');
 });
